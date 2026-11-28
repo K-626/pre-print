@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FROST SPIRITS - Pixel Hack & Slash Roguelike</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      background-color: #12101c;
+      color: #f0eef6;
+      font-family: 'DotGothic16', monospace;
+      margin: 0;
+    }
+    .font-pixel {
+      font-family: 'DotGothic16', monospace;
+    }
+    .font-pixel-en {
+      font-family: 'Press Start 2P', 'DotGothic16', monospace;
+    }
+    .pixel-box {
+      background-color: #1e1b2e;
+      border: 3px solid #5c5478;
+      box-shadow:
+        inset 0 0 0 2px #13111f,
+        4px 4px 0px #0a0910;
+    }
+    .pixel-box-gold {
+      background-color: #252036;
+      border: 3px solid #eab308;
+      box-shadow:
+        inset 0 0 0 2px #13111f,
+        4px 4px 0px #0a0910;
+    }
+    .pixel-btn {
+      border: 2px solid #8c82ad;
+      box-shadow: 0 3px 0 #0a0910;
+      transition: transform 0.05s;
+    }
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0a0910;
+    }
+    .pixel-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // ==========================================
+    // 1. 自作ドット絵アイコン (12x12)
+    // ==========================================
+    const ICON_PALETTE = {
+      '.': 'transparent',
+      'K': '#0f0d1a',
+      'W': '#ffffff',
+      'S': '#cbd5e1',
+      'B': '#38bdf8',
+      'C': '#7dd3fc',
+      'P': '#c084fc',
+      'V': '#7e22ce',
+      'G': '#facc15',
+      'O': '#f97316',
+      'R': '#f43f5e',
+      'E': '#34d399',
+      'L': '#a16207',
+    };
+
+    const ICON_SPRITES = {
+      sword: [
+        '.........KK.', '........KWBK', '.......KWBCK', '......KWBCK.',
+        '.....KWBCK..', '.KK.KWBCK...', '.KGKWBCK....', '..KGGCK.....',
+        '.KLKGGK.....', 'KLKL.KK.....', 'KKK.........', '............',
+      ],
+      armor: [
+        '..KKK..KKK..', '.KSSSKKSSSK.', 'KSSWSSSSWSSK', 'KSSSPPPPSSSK',
+        '.KKSPPPPSSK.', '..KSPPPPPSK.', '..KSSSSSSSK.', '..KSGGGGGSK.',
+        '..KSSSSSSSK.', '..KKKKKKKKK.', '............', '............',
+      ],
+      head: [
+        '............', '.....KK.....', '....KGGK....', '..KKGBBGKK..',
+        '.KGGWBBWGGK.', 'KGGGGGGGGGGK', 'KKKKKKKKKKKK', '............',
+        '............', '............', '............', '............',
+      ],
+      accessory: [
+        '....KKKK....', '...KGGGGK...', '..KG....GK..', '..KG....GK..',
+        '...KGGGGK...', '....KPPK....', '...KPWWPK...', '...KPPPPK...',
+        '....KKKK....', '............', '............', '............',
+      ],
+      gold: [
+        '............', '....KKKK....', '...KGGGGK...', '..KGWGGOGK..',
+        '..KGWGGOOK..', '..KGWGGOOK..', '..KGWGGOOK..', '...KGOOOK...',
+        '....KKKK....', '............', '............', '............',
+      ],
+      crystal: [
+        '.....KK.....', '....KWWK....', '...KWCCWK...', '..KWCCCCWK..',
+        '.KWCCBBCCWK.', '.KCCBBBBCCK.', '..KCBBBBBK..', '...KBBBBK...',
+        '....KBBK....', '.....KK.....', '............', '............',
+      ],
+      stone: [
+        '............', '....KKKK....', '...KPPPPK...', '..KPWWWWPK..',
+        '.KPWPPPPVPK.', '.KPPPVVVVPK.', '..KPVVVVPK..', '...KVVVVK...',
+        '....KKKK....', '............', '............', '............',
+      ],
+      potion: [
+        '....KKKK....', '....KLLK....', '.....KK.....', '...KKKKKK...',
+        '..KRRRRRRK..', '.KRRWWWRRRK.', '.KRRRRRRRRK.', '.KRRRRRRRRK.',
+        '..KRRRRRRK..', '...KKKKKK...', '............', '............',
+      ],
+      trophy: [
+        '..KKKKKKKK..', '.KGGGGGGGGK.', 'KKGWWGGGGWKK', 'KKGGGGGGGGKK',
+        '.KGGGGGGGGK.', '..KKGGGGKK..', '....KGGK....', '....KGGK....',
+        '...KGGGGK...', '..KKKKKKKK..', '............', '............',
+      ],
+      slash: [
+        '.........KK.', '.......KKWWK', '.....KKWWCCK', '....KWWCCBBK',
+        '...KWCCBBKK.', '..KWCCBKK...', '.KWCBKK.....', 'KWBKK.......',
+        'KKK.........', '............', '............', '............',
+      ],
+      nova: [
+        '.....KK.....', '..K..KB..K..', '.KBK.KB.KBK.', '..KKKWWKKK..',
+        '.KKWWCCWWKK.', 'KBBWCWWCWBBK', '.KKWWCCWWKK.', '..KKKWWKKK..',
+        '.KBK.KB.KBK.', '..K..KB..K..', '.....KK.....', '............',
+      ],
+      heal: [
+        '....KKKK....', '....KEEK....', '....KEEK....', '.KKKKEEEKKKK',
+        'KEEEWWWWEEEK', 'KEEEWWWWEEEK', '.KKKKEEEKKKK', '....KEEK....',
+        '....KEEK....', '....KKKK....', '............', '............',
+      ],
+      blizzard: [
+        '.KK..KK..KK.', 'KWWKKCCKKBBK', '.KK..KK..KK.', '...KK..KK...',
+        '..KCCKKWWK..', '...KK..KK...', '.KK..KK..KK.', 'KBBKKWWKKCCK',
+        '.KK..KK..KK.', '............', '............', '............',
+      ],
+      lance: [
+        '......KK....', '.....KWWK...', '....KWCCWK..', '...KWCCBBWK.',
+        '..KWCCBBBBWK', '.KWCCBBBBBBK', 'KWCCBBBBBBK.', 'KBBBBBBBBK..',
+        '.KKKKKKKK...', '............', '............', '............',
+      ],
+      zero: [
+        '...KKKKKK...', '..KBBBBBBK..', '.KBWWCCWWBK.', 'KBWCCCCCCWBK',
+        'KBCWWWWWWCBK', 'KBCWWWWWWCBK', 'KBWCCCCCCWBK', '.KBWWCCWWBK.',
+        '..KBBBBBBK..', '...KKKKKK...', '............', '............',
+      ],
+      heart: [
+        '............', '..KKK..KKK..', '.KRRRKkRRRK.', 'KRRWWRRRRRRK',
+        'KRRWRRRRRRRK', 'KRRRRRRRRRRK', '.KRRRRRRRRK.', '..KRRRRRRK..',
+        '...KRRRRK...', '....KRRK....', '.....KK.....', '............',
+      ],
+      bolt: [
+        '......KKK...', '.....KGGK...', '....KGGK....', '...KGGGGG...',
+        '..KGGGGGGK..', '.....KGGK...', '....KGGK....', '...KGGK.....',
+        '..KGGK......', '..KKK.......', '............', '............',
+      ],
+      curse: [
+        '....KKKK....', '...KVVVVK...', '..KVRRRRVK..', '.KVRWWWWVRK.',
+        '.KVRWKKWVRK.', '.KVRWWWWVRK.', '..KVRRRRVK..', '...KVVVVK...',
+        '....KKKK....', '............', '............', '............',
+      ],
+      forge: [
+        '....KKKKK...', '...KSSSSSK..', '..KSSSSSSSK.', '...KKKLLKK..',
+        '.....KLLK...', '.....KLLK...', '..KKKKKKKK..', '.KSSSSSSSSK.',
+        '..KKKKKKKK..', '............', '............', '............',
+      ],
+      bag: [
+        '....KKKK....', '...KLLLLK...', '....KKKK....', '..KKLLLLKK..',
+        '.KLLLLLLLLK.', '.KLLGGGGLLK.', '.KLLLLLLLLK.', '.KLLLLLLLLK.',
+        '..KKKKKKKK..', '............', '............', '............',
+      ],
+      book: [
+        '..KKKKKKKK..', '.KVVVVVVVVK.', '.KVGGGGGGVK.', '.KVVVVVVVVK.',
+        '.KVPPVVPPVK.', '.KVVVVVVVVK.', '.KVGGGGGGVK.', '.KVVVVVVVVK.',
+        '..KKKKKKKK..', '............', '............', '............',
+      ],
+      star: [
+        '.....KK.....', '.....KGGK...', '.KKKKGGGGKKK', '.KGGGGGGGGGK',
+        '..KGGGGGGGK.', '...KGGGGGK..', '..KGGK.KGGK.', '.KGGK...KGGK',
+        '.KKK.....KKK', '............', '............', '............',
+      ],
+    };
+
+    const PixelIcon = ({ name, size = 16, className = '' }) => {
+      const rows = ICON_SPRITES[name] || ICON_SPRITES.star;
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 12 12"
+          shapeRendering="crispEdges"
+          className={`inline-block shrink-0 ${className}`}
+        >
+          {rows.map((row, y) =>
+            row.split('').map((ch, x) => {
+              const color = ICON_PALETTE[ch];
+              if (!color || color === 'transparent') return null;
+              return <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={color} />;
+            })
+          )}
+        </svg>
+      );
+    };
+
+    // ==========================================
+    // 2. マスターデータ
+    // ==========================================
+    const RARITY_ORDER = ['Common', 'Magic', 'Rare', 'Epic', 'Legendary'];
+    const RARITY_COLORS = {
+      Common: 'text-gray-300 border-gray-500',
+      Magic: 'text-sky-300 border-sky-500',
+      Rare: 'text-yellow-300 border-yellow-500',
+      Epic: 'text-purple-300 border-purple-500',
+      Legendary: 'text-orange-400 border-orange-500',
+    };
+    const RARITY_BG = {
+      Common: 'bg-gray-800/80',
+      Magic: 'bg-sky-950/80',
+      Rare: 'bg-yellow-950/80',
+      Epic: 'bg-purple-950/80',
+      Legendary: 'bg-orange-950/80',
+    };
+    const SLOT_LABELS = {
+      weapon: '魔剣',
+      armor: '礼装',
+      head: '髪飾り',
+      accessory: '精霊石',
+    };
+    const SLOT_ICONS = {
+      weapon: 'sword',
+      armor: 'armor',
+      head: 'head',
+      accessory: 'accessory',
+    };
+    const AFFIX_LABELS = {
+      atk: (v) => `攻撃力 +${v}`,
+      hp: (v) => `最大HP +${v}`,
+      crit: (v) => `会心率 +${v}%`,
+      cdr: (v) => `CT短縮 +${v}%`,
+      drop: (v) => `ドロップ率 +${v}%`,
+      lifesteal: (v) => `撃破回復 +${v}`,
+    };
+
+    const STAGES = [
+      {
+        id: 'forest',
+        name: '1. 迷いの森',
+        mult: 1.0,
+        bgSky: '#191629',
+        bgHill: '#25213d',
+        bgGround: '#243b30',
+        desc: '基本の狩場。装備収集と基礎強化に最適。',
+        drops: [
+          { icon: 'gold', label: 'ゴールド' },
+          { icon: 'sword', label: '基本装備' },
+          { icon: 'crystal', label: 'ボスでクリスタル' },
+        ],
+      },
+      {
+        id: 'valley',
+        name: '2. 氷結の渓谷',
+        mult: 2.3,
+        bgSky: '#111d2e',
+        bgHill: '#1b314d',
+        bgGround: '#284b63',
+        desc: '敵から強化石(オーブ)が直接ドロップする中級地帯。',
+        drops: [
+          { icon: 'stone', label: '強化石ドロップ' },
+          { icon: 'gold', label: 'ゴールド大' },
+          { icon: 'crystal', label: 'クリスタル率UP' },
+        ],
+      },
+      {
+        id: 'castle',
+        name: '3. 魔王城跡',
+        mult: 5.0,
+        bgSky: '#241122',
+        bgHill: '#3b1936',
+        bgGround: '#2d1e2f',
+        desc: '高レア装備・強化石・クリスタルが大量に落ちる最深部。',
+        drops: [
+          { icon: 'star', label: '高レア率激増' },
+          { icon: 'stone', label: '強化石大量' },
+          { icon: 'crystal', label: 'クリスタル確定枠増' },
+        ],
+      },
+    ];
+
+    const SKILLS = [
+      { id: 'ice_slash', name: '氷刃斬り', desc: '冷気を纏った剣閃で単体を斬り裂く基本技', cooldown: 1.3, damageMult: 1.3, unlockCost: 0, icon: 'slash', type: 'slash' },
+      { id: 'frost_nova', name: 'フロスト・ノヴァ', desc: '周囲に冷気衝撃波を放ち大ダメージ＋敵の速度低下', cooldown: 4.2, damageMult: 2.1, unlockCost: 0, icon: 'nova', type: 'nova' },
+      { id: 'spirit_heal', name: '大精霊の加護', desc: '精霊の魔力で最大HPの22%を即時回復する', cooldown: 7.5, damageMult: 0, unlockCost: 0, icon: 'heal', type: 'heal' },
+      { id: 'ice_lance', name: '氷槍乱舞', desc: '無数の氷槍を連続射出し大ダメージを与える', cooldown: 3.4, damageMult: 2.5, unlockCost: 25, icon: 'lance', type: 'lance' },
+      { id: 'blizzard', name: 'コキュートス', desc: '極寒の吹雪を召喚し敵全体を粉砕する広域奥義', cooldown: 6.2, damageMult: 3.6, unlockCost: 50, icon: 'blizzard', type: 'blizzard' },
+      { id: 'absolute_zero', name: '絶対零度', desc: '空間ごと凍結させる究極の氷精霊魔法', cooldown: 8.5, damageMult: 5.2, unlockCost: 100, icon: 'zero', type: 'zero' },
+    ];
+
+    const BLESSING_POOL = [
+      { id: 'atk_up', name: '精霊剣の研鑽', desc: '今回の冒険中、攻撃力 +25%', rarity: 'Normal', icon: 'sword', repeatable: true, apply: (r) => ({ ...r, atkMult: r.atkMult + 0.25 }) },
+      { id: 'hp_heal_max', name: '生命の泉', desc: '最大HP +25% ＆ HPを50%回復', rarity: 'Normal', icon: 'heart', repeatable: true, apply: (r) => { const nextMax = Math.floor(r.maxHp * 1.25); return { ...r, maxHp: nextMax, hp: Math.min(nextMax, r.hp + Math.floor(nextMax * 0.5)) }; } },
+      { id: 'cdr_up', name: '高速詠唱の印', desc: '全スキルのクールタイム短縮 +15%', rarity: 'Normal', icon: 'bolt', repeatable: true, apply: (r) => ({ ...r, cdrBonus: Math.min(65, r.cdrBonus + 15) }) },
+      { id: 'crit_up', name: '氷晶の眼差し', desc: '会心率 +15% ＆ 攻撃力 +10%', rarity: 'Normal', icon: 'star', repeatable: true, apply: (r) => ({ ...r, critBonus: r.critBonus + 15, atkMult: r.atkMult + 0.1 }) },
+      { id: 'vamp_kill', name: '魂吸のルーン', desc: '敵撃破時のHP回復量 +18', rarity: 'Normal', icon: 'heal', repeatable: true, apply: (r) => ({ ...r, shieldOnKill: r.shieldOnKill + 18 }) },
+      { id: 'treasure_hunter', name: '幸運の四つ葉', desc: '装備・素材ドロップ率 +25%', rarity: 'Normal', icon: 'bag', repeatable: true, apply: (r) => ({ ...r, dropBonus: r.dropBonus + 25 }) },
+      { id: 'crit_ice_shard', name: '【共鳴】追撃の氷刃', desc: '会心発生時、追加の氷弾(攻撃力80%)を自動発射する', rarity: 'Rare', icon: 'lance', repeatable: true, apply: (r) => ({ ...r, iceShardOnCrit: r.iceShardOnCrit + 1 }) },
+      { id: 'spirit_awakening', name: '【覚醒】大精霊の契約', desc: '攻撃力 +40% ＆ クールタイム短縮 +15%', rarity: 'Rare', icon: 'crystal', repeatable: false, apply: (r) => ({ ...r, atkMult: r.atkMult + 0.4, cdrBonus: Math.min(65, r.cdrBonus + 15) }) },
+      { id: 'overheal_blessing', name: '【覚醒】不死鳥の羽衣', desc: 'HP全快 ＆ 最大HP +45% ＆ 撃破回復 +25', rarity: 'Rare', icon: 'armor', repeatable: false, apply: (r) => { const nextMax = Math.floor(r.maxHp * 1.45); return { ...r, maxHp: nextMax, hp: nextMax, shieldOnKill: r.shieldOnKill + 25 }; } },
+      { id: 'desperate_power', name: '【呪印】背水の陣', desc: 'HPが50%以下の間、攻撃力が +75% 上昇する', rarity: 'Cursed', icon: 'curse', repeatable: false, apply: (r) => ({ ...r, desperatePower: true }) },
+      { id: 'greed_pact', name: '【呪印】強欲の契約', desc: '被ダメージ +35% の代わりに、ドロップ率 +60% ＆ ゴールド獲得 +50%', rarity: 'Cursed', icon: 'gold', repeatable: false, apply: (r) => ({ ...r, greedCurse: true, dropBonus: r.dropBonus + 60 }) },
+    ];
+
+    const ACHIEVEMENTS = [
+      { id: 'kill_20', title: '駆け出し精霊術師', desc: 'モンスターを累計20体討伐', rewardCrystal: 15, check: (s) => s.stats.totalKills >= 20 },
+      { id: 'kill_100', title: '氷結の殲滅者', desc: 'モンスターを累計100体討伐', rewardCrystal: 40, check: (s) => s.stats.totalKills >= 100 },
+      { id: 'wave_20', title: '深淵の踏破者', desc: '1回の冒険でWave 20に到達', rewardCrystal: 30, check: (s) => s.stats.maxWave >= 20 },
+      { id: 'craft_1', title: '初めての錬成', desc: '鍛冶屋で装備合成を1回行う', rewardCrystal: 20, check: (s) => s.stats.craftsDone >= 1 },
+      { id: 'legend_1', title: '伝説の継承者', desc: 'Legendary装備を入手または錬成', rewardCrystal: 50, check: (s) => s.stats.legendariesFound >= 1 },
+    ];
+
+    // ==========================================
+    // 3. ドット絵スプライト
+    // ==========================================
+    const PALETTE = {
+      '.': 'transparent', 'K': '#110e1b', 'H': '#f1f5f9', 'S': '#cbd5e1',
+      'F': '#ffe4d6', 'E': '#a855f7', 'W': '#ffffff', 'P': '#7e22ce',
+      'B': '#38bdf8', 'C': '#bae6fd', 'G': '#facc15', 'R': '#f43f5e',
+      'M': '#34d399', 'D': '#1e293b',
+    };
+
+    const HERO_SPRITE = [
+      '.....HHHHHH.........', '....HHHHHHHH........', '...HHSSSSSSHH.......', '..HHSSSSSSSSHH......',
+      '..HSSFFFFFFSSH......', '.FFSSFEFFEFSSFF.....', '..HSSFFFFFFSSH......', '..HHSSWWWWSSHH......',
+      '..HSSWWWWWWSSH..C...', '.HHSPPPPPPPPSHH.B...', '.HSSWPWWWWPWSSH.B...', '.HSSWWWWWWWWSSH.B...',
+      '..HSSPPPPPPSSH.GBG..', '..HSSWWWWWWSSH..K...', '...HSSPPPPSSH...K...', '...HSSWWWWSSH.......',
+      '....HSS..SSH........', '....KKK..KKK........',
+    ];
+    const SLIME_SPRITE = [
+      '................', '................', '......KKKK......', '....KKMMMMKK....',
+      '...KMMMMMMMMK...', '..KMMWMMMMMMMK..', '.KMMWMMMMMMMMMK.', '.KMMMKMMMMKMMMK.',
+      'KMMMMKMMMMKMMMMK', 'KMMMMMMMMMMMMMMK', 'KMMMMMMMMMMMMMMK', '.KKKKKKKKKKKKKK.',
+    ];
+    const WOLF_SPRITE = [
+      '................', '....KK....KK....', '...KSSK..KSSK...', '..KSSSSSSSSSSK..',
+      '.KSSRRSSSSRRSSK.', 'KSSSSSSSSSSSSSSK', 'KSSWWWWWWWWWWSSK', '.KSSKWWKKWWKSSK.',
+      '..KSSSSSSSSSSK..', '...KSSK..KSSK...', '...KKK....KKK...', '................',
+    ];
+    const GOBLIN_SPRITE = [
+      '....KKKKKKKK....', '...KMMMMMMMMK...', '..KMMRRMMRRMMK..', '.KKMMMMMMMMMMKK.',
+      '..KMMMWWWWWWMMK.', '...KMMMMMMMMK...', '..KDDDDDDDDDDK..', '.KSDDDDDDDDDDSK.',
+      '.KS.KDDDDDDK.SK.', '....KDD..DDK....', '...KKK....KKK...', '................',
+    ];
+    const BOSS_SPRITE = [
+      '....KK....KK....', '...KPPK..KPPK...', '..KPPPPPPPPPPK..', '.KPPPRRPPPRRPPK.',
+      'KPPPPPPPPPPPPPPK', 'KPPWWWWWWWWWWPPK', 'KPPKWWKPPKWWKPPK', '.KPPPPPPPPPPPPK.',
+      'KDDDDDDDDDDDDDDK', 'KPDDDDDDDDDDDDPK', 'KP.KDDDDDDDDK.PK', '...KDDD..DDDK...',
+      '..KKKK....KKKK..',
+    ];
+
+    function drawPixelSprite(ctx, sprite, x, y, scale, flashWhite = false) {
+      for (let row = 0; row < sprite.length; row++) {
+        const line = sprite[row];
+        for (let col = 0; col < line.length; col++) {
+          const ch = line[col];
+          const color = PALETTE[ch];
+          if (!color || color === 'transparent') continue;
+          ctx.fillStyle = flashWhite ? '#ffffff' : color;
+          ctx.fillRect(Math.floor(x + col * scale), Math.floor(y + row * scale), scale, scale);
+        }
+      }
+    }
+
+    // ==========================================
+    // 4. 装備生成＆初期データ
+    // ==========================================
+    const PREFIXES = {
+      Common: ['古びた', '見習いの', '鉄の'],
+      Magic: ['氷結の', '精霊の', '蒼き'],
+      Rare: ['白銀の', '凍てつく', '王宮の'],
+      Epic: ['大精霊の', '極寒の', '星屑の'],
+      Legendary: ['絶対零度の', '氷帝の', '聖霊姫の'],
+    };
+    const BASE_NAMES = {
+      weapon: ['細剣', '氷晶剣', '精霊の魔剣'],
+      armor: ['白銀の礼装', '氷精霊のローブ', '聖女の戦衣'],
+      head: ['銀の髪飾り', '氷晶のティアラ', '精霊の冠'],
+      accessory: ['蒼き精霊石', '氷結の指輪', '凍星の護符'],
+    };
+
+    function generateEquipment(wave, dropBonus = 0, stageMult = 1.0, forcedRarity) {
+      let rarity = 'Common';
+      if (forcedRarity) {
+        rarity = forcedRarity;
+      } else {
+        const roll = Math.random() * 100 + dropBonus * 0.35 + wave * 0.8 + (stageMult - 1) * 10;
+        if (roll > 122) rarity = 'Legendary';
+        else if (roll > 96) rarity = 'Epic';
+        else if (roll > 72) rarity = 'Rare';
+        else if (roll > 42) rarity = 'Magic';
+      }
+      const slots = ['weapon', 'armor', 'head', 'accessory'];
+      const slot = slots[Math.floor(Math.random() * slots.length)];
+      const rarityMult = { Common: 1, Magic: 1.5, Rare: 2.3, Epic: 3.5, Legendary: 5.2 };
+      const affixCountMap = { Common: 0, Magic: 1, Rare: 2, Epic: 3, Legendary: 4 };
+      const scale = (1 + wave * 0.16) * stageMult * rarityMult[rarity];
+      const baseStat = Math.max(3, Math.floor((slot === 'weapon' ? 10 : slot === 'armor' ? 40 : 18) * scale));
+      const pool = ['atk', 'hp', 'crit', 'cdr', 'drop', 'lifesteal'];
+      const affixes = [];
+      for (let i = 0; i < affixCountMap[rarity]; i++) {
+        const type = pool[Math.floor(Math.random() * pool.length)];
+        let val = 1;
+        if (type === 'atk') val = Math.max(2, Math.floor(5 * scale));
+        if (type === 'hp') val = Math.max(10, Math.floor(24 * scale));
+        if (type === 'crit') val = Math.min(25, Math.max(2, Math.floor(2 + rarityMult[rarity] * 1.8)));
+        if (type === 'cdr') val = Math.min(20, Math.max(2, Math.floor(2 + rarityMult[rarity] * 1.5)));
+        if (type === 'drop') val = Math.min(35, Math.max(4, Math.floor(4 + rarityMult[rarity] * 2.5)));
+        if (type === 'lifesteal') val = Math.max(2, Math.floor(3 * scale));
+        affixes.push({ type, value: val });
+      }
+      const prefix = PREFIXES[rarity][Math.floor(Math.random() * PREFIXES[rarity].length)];
+      const base = BASE_NAMES[slot][Math.floor(Math.random() * BASE_NAMES[slot].length)];
+      return {
+        id: Math.random().toString(36).substring(2, 10),
+        name: `${prefix}${base}`,
+        slot,
+        rarity,
+        level: 0,
+        baseStat,
+        affixes,
+      };
+    }
+
+    const INITIAL_SAVE = {
+      gold: 120,
+      crystals: 15,
+      upgradeStones: 5,
+      potionsMax: 3,
+      baseStats: { atkLevel: 1, hpLevel: 1, critLevel: 1 },
+      unlockedSkills: ['ice_slash', 'frost_nova', 'spirit_heal'],
+      equippedSkills: ['ice_slash', 'frost_nova', 'spirit_heal'],
+      inventory: [],
+      equipped: {
+        weapon: { id: 'init-w', name: '見習いの細剣', slot: 'weapon', rarity: 'Common', level: 0, baseStat: 10, affixes: [] },
+        armor: { id: 'init-a', name: '見習いの礼装', slot: 'armor', rarity: 'Common', level: 0, baseStat: 35, affixes: [] },
+        head: null,
+        accessory: null,
+      },
+      stats: { totalKills: 0, maxWave: 1, legendariesFound: 0, craftsDone: 0 },
+      claimedAchievements: [],
+    };
+
+    // ==========================================
+    // 5. メインアプリ（スマホ縦画面 / iPad・PC対応）
+    // ==========================================
+    function App() {
+      const [save, setSave] = useState(() => {
+        try {
+          const raw = localStorage.getItem('pixel_hack_slash_save_v3');
+          if (raw) return { ...INITIAL_SAVE, ...JSON.parse(raw) };
+        } catch {}
+        return INITIAL_SAVE;
+      });
+
+      useEffect(() => {
+        localStorage.setItem('pixel_hack_slash_save_v3', JSON.stringify(save));
+      }, [save]);
+
+      const [screen, setScreen] = useState('town');
+      const [townTab, setTownTab] = useState('depart');
+      const [selectedStage, setSelectedStage] = useState('forest');
+      const [selectedItemId, setSelectedItemId] = useState(null);
+      const [craftSelectedIds, setCraftSelectedIds] = useState([]);
+      const [lastResult, setLastResult] = useState(null);
+
+      const playerStats = useMemo(() => {
+        let atk = 16 + save.baseStats.atkLevel * 6;
+        let maxHp = 130 + save.baseStats.hpLevel * 32;
+        let crit = 5 + save.baseStats.critLevel * 2;
+        let cdr = 0;
+        let drop = 0;
+        let lifesteal = 0;
+
+        Object.keys(save.equipped).forEach((slot) => {
+          const item = save.equipped[slot];
+          if (!item) return;
+          const mult = 1 + item.level * 0.25;
+          const val = Math.floor(item.baseStat * mult);
+          if (slot === 'weapon') atk += val;
+          if (slot === 'armor') maxHp += val;
+          if (slot === 'head') { maxHp += Math.floor(val * 0.7); atk += Math.floor(val * 0.35); }
+          if (slot === 'accessory') { atk += Math.floor(val * 0.55); crit += 3; }
+          item.affixes.forEach((af) => {
+            if (af.type === 'atk') atk += af.value;
+            if (af.type === 'hp') maxHp += af.value;
+            if (af.type === 'crit') crit += af.value;
+            if (af.type === 'cdr') cdr += af.value;
+            if (af.type === 'drop') drop += af.value;
+            if (af.type === 'lifesteal') lifesteal += af.value;
+          });
+        });
+
+        return { atk, maxHp, crit: Math.min(85, crit), cdr: Math.min(60, cdr), drop, lifesteal };
+      }, [save]);
+
+      const handleEquip = (item) => {
+        setSave((prev) => {
+          const current = prev.equipped[item.slot];
+          const nextInv = prev.inventory.filter((i) => i.id !== item.id);
+          if (current) nextInv.push(current);
+          return { ...prev, inventory: nextInv, equipped: { ...prev.equipped, [item.slot]: item } };
+        });
+        setSelectedItemId(null);
+      };
+
+      const handleSalvage = (item) => {
+        const stoneGain = { Common: 1, Magic: 3, Rare: 7, Epic: 18, Legendary: 45 };
+        setSave((prev) => ({
+          ...prev,
+          upgradeStones: prev.upgradeStones + stoneGain[item.rarity],
+          inventory: prev.inventory.filter((i) => i.id !== item.id),
+        }));
+        setSelectedItemId(null);
+      };
+
+      const handleBulkSalvage = () => {
+        const stoneGain = { Common: 1, Magic: 3, Rare: 7, Epic: 18, Legendary: 45 };
+        let gained = 0;
+        const kept = [];
+        save.inventory.forEach((item) => {
+          if (item.rarity === 'Common' || item.rarity === 'Magic') gained += stoneGain[item.rarity];
+          else kept.push(item);
+        });
+        if (gained === 0) return;
+        setSave((prev) => ({ ...prev, upgradeStones: prev.upgradeStones + gained, inventory: kept }));
+        setSelectedItemId(null);
+      };
+
+      const handleUpgradeItem = (slot) => {
+        const item = save.equipped[slot];
+        if (!item) return;
+        const cost = (item.level + 1) * 4;
+        if (save.upgradeStones < cost) return;
+        setSave((prev) => ({
+          ...prev,
+          upgradeStones: prev.upgradeStones - cost,
+          equipped: { ...prev.equipped, [slot]: { ...item, level: item.level + 1 } },
+        }));
+      };
+
+      const handleCraft = () => {
+        if (craftSelectedIds.length !== 3) return;
+        const items = craftSelectedIds.map((id) => save.inventory.find((i) => i.id === id)).filter(Boolean);
+        if (items.length !== 3) return;
+        const baseRarity = items[0].rarity;
+        if (!items.every((i) => i.rarity === baseRarity)) return;
+        const idx = RARITY_ORDER.indexOf(baseRarity);
+        if (idx < 0 || idx >= RARITY_ORDER.length - 1) return;
+        const nextRarity = RARITY_ORDER[idx + 1];
+        const crafted = generateEquipment(Math.max(5, save.stats.maxWave), 20, 1.2, nextRarity);
+        setSave((prev) => ({
+          ...prev,
+          inventory: [...prev.inventory.filter((i) => !craftSelectedIds.includes(i.id)), crafted],
+          stats: {
+            ...prev.stats,
+            craftsDone: prev.stats.craftsDone + 1,
+            legendariesFound: prev.stats.legendariesFound + (crafted.rarity === 'Legendary' ? 1 : 0),
+          },
+        }));
+        setCraftSelectedIds([]);
+      };
+
+      const handleBattleEnd = (result) => {
+        setLastResult(result);
+        const legends = result.loot.filter((i) => i.rarity === 'Legendary').length;
+        setSave((prev) => ({
+          ...prev,
+          gold: prev.gold + result.goldEarned,
+          crystals: prev.crystals + result.crystalsEarned,
+          upgradeStones: prev.upgradeStones + result.stonesEarned,
+          inventory: [...prev.inventory, ...result.loot].slice(0, 60),
+          stats: {
+            ...prev.stats,
+            totalKills: prev.stats.totalKills + result.kills,
+            maxWave: Math.max(prev.stats.maxWave, result.wave),
+            legendariesFound: prev.stats.legendariesFound + legends,
+          },
+        }));
+        setScreen('result');
+      };
+
+      const currentStage = STAGES.find((s) => s.id === selectedStage) || STAGES[0];
+      const selectedItem = save.inventory.find((i) => i.id === selectedItemId) || null;
+      const unclaimedCount = ACHIEVEMENTS.filter((a) => a.check(save) && !save.claimedAchievements.includes(a.id)).length;
+
+      return (
+        <div className="min-h-screen bg-[#12101c] text-[#f0eef6] font-pixel flex flex-col items-center p-2 md:p-6 select-none">
+          <header className="w-full max-w-4xl pixel-box p-2.5 md:p-3 mb-3 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PixelIcon name="crystal" size={18} />
+              <span className="font-pixel-en text-xs md:text-base text-purple-300 tracking-wider">
+                FROST SPIRITS
+              </span>
+            </div>
+            <div className="flex items-center gap-3 md:gap-4 text-xs md:text-sm">
+              <div className="flex items-center gap-1 text-yellow-300">
+                <PixelIcon name="gold" size={14} />
+                <span>{save.gold}G</span>
+              </div>
+              <div className="flex items-center gap-1 text-sky-300">
+                <PixelIcon name="crystal" size={14} />
+                <span>{save.crystals}</span>
+              </div>
+              <div className="flex items-center gap-1 text-purple-300">
+                <PixelIcon name="stone" size={14} />
+                <span>{save.upgradeStones}</span>
+              </div>
+            </div>
+          </header>
+
+          {screen === 'town' && (
+            <main className="w-full max-w-4xl flex flex-col gap-3">
+              <div className="pixel-box p-3 md:p-4 flex flex-col md:flex-row items-center justify-between gap-3">
+                <div className="flex items-center gap-3 w-full md:w-auto">
+                  <div className="w-16 h-16 bg-[#13111f] border-2 border-[#5c5478] flex items-center justify-center shrink-0">
+                    <HeroPreviewCanvas />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm md:text-base text-purple-200 font-bold">氷精霊の魔法剣士 リア</span>
+                      <span className="text-[11px] bg-purple-900/70 border border-purple-500 px-1.5 py-0.5 text-purple-200">
+                        剣技 × 氷魔法
+                      </span>
+                    </div>
+                    <div className="text-xs text-gray-300 mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                      <span>攻撃: <b className="text-red-300">{playerStats.atk}</b></span>
+                      <span>HP: <b className="text-emerald-300">{playerStats.maxHp}</b></span>
+                      <span>会心: <b className="text-yellow-300">{playerStats.crit}%</b></span>
+                      <span>CT短縮: <b className="text-sky-300">{playerStats.cdr}%</b></span>
+                      <span>ドロップ: <b className="text-purple-300">+{playerStats.drop}%</b></span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setScreen('battle')}
+                  className="w-full md:w-auto pixel-btn bg-purple-700 hover:bg-purple-600 text-white px-5 py-2.5 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                >
+                  <PixelIcon name="sword" size={16} />
+                  <span>冒険に出る</span>
+                </button>
+              </div>
+
+              <nav className="grid grid-cols-3 md:grid-cols-6 gap-1.5 text-xs">
+                {[
+                  { id: 'depart', label: '出撃先', icon: 'star' },
+                  { id: 'equip', label: `装備(${save.inventory.length})`, icon: 'bag' },
+                  { id: 'craft', label: '装備合成', icon: 'forge' },
+                  { id: 'skills', label: '魔導書', icon: 'book' },
+                  { id: 'stats', label: '基礎強化', icon: 'heart' },
+                  { id: 'achievements', label: unclaimedCount > 0 ? '実績(!)' : '実績', icon: 'trophy' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => { setTownTab(t.id); setCraftSelectedIds([]); }}
+                    className={`pixel-btn py-2 px-1 flex items-center justify-center gap-1 cursor-pointer ${
+                      townTab === t.id ? 'bg-[#3b3354] text-yellow-300 border-yellow-400' : 'bg-[#1e1b2e] text-gray-300'
+                    }`}
+                  >
+                    <PixelIcon name={t.icon} size={13} />
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </nav>
+
+              {townTab === 'depart' && (
+                <div className="pixel-box p-3 md:p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-[#3a3352] pb-2">
+                    <span className="text-sm text-purple-200 flex items-center gap-1.5">
+                      <PixelIcon name="star" size={15} /> 冒険ステージ選択
+                    </span>
+                    <span className="text-xs text-gray-400">最高到達 Wave: {save.stats.maxWave}</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    {STAGES.map((st) => {
+                      const active = selectedStage === st.id;
+                      return (
+                        <div
+                          key={st.id}
+                          onClick={() => setSelectedStage(st.id)}
+                          className={`p-3 border-2 cursor-pointer flex flex-col justify-between gap-2 ${
+                            active ? 'bg-[#2a2440] border-yellow-400' : 'bg-[#161424] border-[#3d3654] hover:border-gray-400'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-bold text-white">{st.name}</span>
+                              <span className="text-[11px] text-amber-300">敵倍率 x{st.mult}</span>
+                            </div>
+                            <p className="text-[11px] text-gray-400 mt-1">{st.desc}</p>
+                          </div>
+                          <div className="border-t border-[#2d2742] pt-2 flex flex-col gap-1">
+                            {st.drops.map((d, idx) => (
+                              <div key={idx} className="flex items-center gap-1 text-[11px] text-gray-200">
+                                <PixelIcon name={d.icon} size={12} />
+                                <span>{d.label}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {townTab === 'equip' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="pixel-box p-3 flex flex-col gap-2">
+                    <div className="text-sm text-purple-200 border-b border-[#3a3352] pb-1 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5"><PixelIcon name="armor" size={15} /> 現在の装備</span>
+                      <span className="text-xs text-purple-300 flex items-center gap-1"><PixelIcon name="stone" size={13} /> {save.upgradeStones}</span>
+                    </div>
+                    {Object.keys(SLOT_LABELS).map((slot) => {
+                      const item = save.equipped[slot];
+                      const cost = item ? (item.level + 1) * 4 : 0;
+                      return (
+                        <div key={slot} className="bg-[#151322] border border-[#3a3352] p-2 flex flex-col gap-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-gray-400 flex items-center gap-1">
+                              <PixelIcon name={SLOT_ICONS[slot]} size={13} />
+                              {SLOT_LABELS[slot]}
+                            </span>
+                            {item && (
+                              <button
+                                disabled={save.upgradeStones < cost}
+                                onClick={() => handleUpgradeItem(slot)}
+                                className="pixel-btn bg-purple-900 hover:bg-purple-800 text-[11px] px-2 py-0.5 flex items-center gap-1 cursor-pointer"
+                              >
+                                <span>強化</span>
+                                <PixelIcon name="stone" size={11} />
+                                <span>{cost}</span>
+                              </button>
+                            )}
+                          </div>
+                          {item ? (
+                            <div>
+                              <div className={`text-xs font-bold ${RARITY_COLORS[item.rarity].split(' ')[0]}`}>
+                                {item.name} {item.level > 0 && `+${item.level}`}
+                              </div>
+                              <div className="text-[11px] text-gray-300">
+                                基本値: {Math.floor(item.baseStat * (1 + item.level * 0.25))}
+                              </div>
+                              {item.affixes.map((af, idx) => (
+                                <div key={idx} className="text-[11px] text-sky-300">・{AFFIX_LABELS[af.type](af.value)}</div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="text-xs text-gray-600">未装備</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pixel-box p-3 flex flex-col gap-2">
+                    <div className="text-sm text-purple-200 border-b border-[#3a3352] pb-1 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5"><PixelIcon name="bag" size={15} /> 所持品 ({save.inventory.length}/60)</span>
+                      <button
+                        onClick={handleBulkSalvage}
+                        className="pixel-btn bg-rose-950 hover:bg-rose-900 text-rose-200 text-[11px] px-2 py-0.5 cursor-pointer"
+                      >
+                        低レア一括分解
+                      </button>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto flex flex-col gap-1.5 pr-1">
+                      {save.inventory.length === 0 && (
+                        <div className="text-xs text-gray-500 py-8 text-center">冒険に出ると装備がドロップします</div>
+                      )}
+                      {save.inventory.map((item) => (
+                        <div
+                          key={item.id}
+                          onClick={() => setSelectedItemId(item.id)}
+                          className={`p-2 border cursor-pointer flex items-center justify-between text-xs ${RARITY_BG[item.rarity]} ${
+                            selectedItemId === item.id ? 'border-white' : RARITY_COLORS[item.rarity].split(' ')[1]
+                          }`}
+                        >
+                          <span className={`flex items-center gap-1.5 ${RARITY_COLORS[item.rarity].split(' ')[0]}`}>
+                            <PixelIcon name={SLOT_ICONS[item.slot]} size={13} />
+                            {item.name}
+                          </span>
+                          <span className="text-gray-300">値:{item.baseStat}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {selectedItem && (
+                      <div className="mt-1 bg-[#12101c] border border-gray-500 p-2.5 text-xs flex flex-col gap-1.5">
+                        <div className={`font-bold ${RARITY_COLORS[selectedItem.rarity].split(' ')[0]}`}>
+                          [{selectedItem.rarity}] {selectedItem.name} (基本値:{selectedItem.baseStat})
+                        </div>
+                        {selectedItem.affixes.map((af, idx) => (
+                          <div key={idx} className="text-sky-300">・{AFFIX_LABELS[af.type](af.value)}</div>
+                        ))}
+                        <div className="flex gap-2 mt-1">
+                          <button onClick={() => handleEquip(selectedItem)} className="flex-1 pixel-btn bg-emerald-700 hover:bg-emerald-600 py-1.5 text-white cursor-pointer">
+                            装備する
+                          </button>
+                          <button onClick={() => handleSalvage(selectedItem)} className="flex-1 pixel-btn bg-rose-800 hover:bg-rose-700 py-1.5 text-white cursor-pointer">
+                            分解(強化石へ)
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {townTab === 'craft' && (
+                <div className="pixel-box p-3 md:p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-[#3a3352] pb-2">
+                    <span className="text-sm text-purple-200 flex items-center gap-1.5"><PixelIcon name="forge" size={15} /> 精霊錬成（同レア3個 → 上位確定）</span>
+                    <span className="text-xs text-gray-400">選択中: {craftSelectedIds.length} / 3</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 bg-[#141221] border border-[#3a3352] p-3 flex-wrap">
+                    {[0, 1, 2].map((idx) => {
+                      const item = save.inventory.find((i) => i.id === craftSelectedIds[idx]);
+                      return (
+                        <div key={idx} className="w-24 h-16 border-2 border-dashed border-[#5c5478] flex flex-col items-center justify-center p-1 text-center text-[10px]">
+                          {item ? (
+                            <>
+                              <PixelIcon name={SLOT_ICONS[item.slot]} size={14} />
+                              <span className={`truncate w-full mt-1 ${RARITY_COLORS[item.rarity].split(' ')[0]}`}>{item.name}</span>
+                            </>
+                          ) : (
+                            <span className="text-gray-600">素材 {idx + 1}</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <button
+                      disabled={craftSelectedIds.length !== 3}
+                      onClick={handleCraft}
+                      className="pixel-btn bg-amber-600 hover:bg-amber-500 text-white px-4 py-3 text-xs font-bold cursor-pointer"
+                    >
+                      錬成実行
+                    </button>
+                  </div>
+                  <div className="max-h-52 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                    {save.inventory.filter((i) => i.rarity !== 'Legendary').map((item) => {
+                      const isSelected = craftSelectedIds.includes(item.id);
+                      const firstSelected = save.inventory.find((i) => i.id === craftSelectedIds[0]);
+                      const disabled = !isSelected && (craftSelectedIds.length >= 3 || (firstSelected && firstSelected.rarity !== item.rarity));
+                      return (
+                        <button
+                          key={item.id}
+                          disabled={Boolean(disabled)}
+                          onClick={() => setCraftSelectedIds((prev) => isSelected ? prev.filter((id) => id !== item.id) : [...prev, item.id])}
+                          className={`p-2 border text-left text-xs flex items-center justify-between cursor-pointer ${
+                            isSelected ? 'bg-amber-950 border-yellow-400' : 'bg-[#161424] border-[#3a3352]'
+                          }`}
+                        >
+                          <span className={`flex items-center gap-1.5 ${RARITY_COLORS[item.rarity].split(' ')[0]}`}>
+                            <PixelIcon name={SLOT_ICONS[item.slot]} size={13} />
+                            <span>{item.name}</span>
+                          </span>
+                          <span className="text-[11px] text-gray-400">{item.rarity}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {townTab === 'skills' && (
+                <div className="pixel-box p-3 flex flex-col gap-2">
+                  <div className="flex items-center justify-between border-b border-[#3a3352] pb-1">
+                    <span className="text-sm text-purple-200 flex items-center gap-1.5"><PixelIcon name="book" size={15} /> スキル編成（最大3つ）</span>
+                    <span className="text-xs text-sky-300 flex items-center gap-1"><PixelIcon name="crystal" size={13} /> {save.crystals}</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {SKILLS.map((sk) => {
+                      const unlocked = save.unlockedSkills.includes(sk.id);
+                      const equipped = save.equippedSkills.includes(sk.id);
+                      return (
+                        <div key={sk.id} className={`p-2.5 border flex flex-col justify-between gap-2 ${equipped ? 'bg-[#282240] border-purple-400' : 'bg-[#151322] border-[#3a3352]'}`}>
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-bold text-white flex items-center gap-1.5"><PixelIcon name={sk.icon} size={15} />{sk.name}</span>
+                              <span className="text-[11px] text-gray-400">CT: {sk.cooldown}s</span>
+                            </div>
+                            <p className="text-xs text-gray-300 mt-1">{sk.desc}</p>
+                          </div>
+                          {unlocked ? (
+                            <button
+                              onClick={() => setSave((prev) => {
+                                if (equipped) {
+                                  if (prev.equippedSkills.length <= 1) return prev;
+                                  return { ...prev, equippedSkills: prev.equippedSkills.filter((id) => id !== sk.id) };
+                                }
+                                return { ...prev, equippedSkills: [...prev.equippedSkills, sk.id].slice(-3) };
+                              })}
+                              className={`pixel-btn py-1 text-xs cursor-pointer ${equipped ? 'bg-purple-700 text-white' : 'bg-[#2a253d] text-gray-300'}`}
+                            >
+                              {equipped ? 'セット中（外す）' : 'セットする'}
+                            </button>
+                          ) : (
+                            <button
+                              disabled={save.crystals < sk.unlockCost}
+                              onClick={() => setSave((prev) => ({
+                                ...prev,
+                                crystals: prev.crystals - sk.unlockCost,
+                                unlockedSkills: [...prev.unlockedSkills, sk.id],
+                              }))}
+                              className="pixel-btn bg-sky-800 hover:bg-sky-700 py-1 text-xs text-white flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <span>解放</span><PixelIcon name="crystal" size={12} /><span>{sk.unlockCost}</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {townTab === 'stats' && (
+                <div className="pixel-box p-3 flex flex-col gap-2.5">
+                  <div className="text-sm text-purple-200 border-b border-[#3a3352] pb-1 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5"><PixelIcon name="heart" size={15} /> 基礎ステータス強化</span>
+                    <span className="text-xs text-yellow-300 flex items-center gap-1"><PixelIcon name="gold" size={13} /> {save.gold}G</span>
+                  </div>
+                  {[
+                    { key: 'atkLevel', label: '基礎攻撃力トレーニング', lv: save.baseStats.atkLevel, desc: '全スキルの威力上昇 (+6/Lv)' },
+                    { key: 'hpLevel', label: '精霊の加護（最大HP）', lv: save.baseStats.hpLevel, desc: '最大HPが永続上昇 (+32/Lv)' },
+                    { key: 'critLevel', label: '魔力集中（会心率）', lv: save.baseStats.critLevel, desc: '会心発生率が上昇 (+2%/Lv)' },
+                  ].map((st) => {
+                    const cost = st.lv * 60;
+                    return (
+                      <div key={st.key} className="bg-[#151322] border border-[#3a3352] p-2.5 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-sm text-white">{st.label} <span className="text-yellow-300">Lv.{st.lv}</span></div>
+                          <div className="text-xs text-gray-400">{st.desc}</div>
+                        </div>
+                        <button
+                          disabled={save.gold < cost}
+                          onClick={() => setSave((prev) => ({
+                            ...prev,
+                            gold: prev.gold - cost,
+                            baseStats: { ...prev.baseStats, [st.key]: st.lv + 1 },
+                          }))}
+                          className="pixel-btn bg-amber-700 hover:bg-amber-600 px-3 py-1.5 text-xs text-white cursor-pointer shrink-0"
+                        >
+                          強化 ({cost}G)
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <div className="bg-[#151322] border border-[#3a3352] p-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm text-white flex items-center gap-1.5">
+                        <PixelIcon name="potion" size={14} />
+                        <span>携帯ポーション所持枠 <span className="text-rose-300">{save.potionsMax}個</span></span>
+                      </div>
+                      <div className="text-xs text-gray-400">冒険中に手動で使える緊急回復薬の最大数</div>
+                    </div>
+                    <button
+                      disabled={save.gold < save.potionsMax * 150 || save.potionsMax >= 8}
+                      onClick={() => setSave((prev) => ({
+                        ...prev,
+                        gold: prev.gold - prev.potionsMax * 150,
+                        potionsMax: prev.potionsMax + 1,
+                      }))}
+                      className="pixel-btn bg-rose-800 hover:bg-rose-700 px-3 py-1.5 text-xs text-white cursor-pointer shrink-0"
+                    >
+                      {save.potionsMax >= 8 ? 'MAX' : `拡張 (${save.potionsMax * 150}G)`}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {townTab === 'achievements' && (
+                <div className="pixel-box p-3 flex flex-col gap-2">
+                  <div className="text-sm text-purple-200 border-b border-[#3a3352] pb-1 flex items-center gap-1.5">
+                    <PixelIcon name="trophy" size={15} /> 実績リスト（討伐数: {save.stats.totalKills}体）
+                  </div>
+                  {ACHIEVEMENTS.map((ac) => {
+                    const done = ac.check(save);
+                    const claimed = save.claimedAchievements.includes(ac.id);
+                    return (
+                      <div key={ac.id} className={`p-2.5 border flex items-center justify-between text-xs gap-2 ${done ? 'bg-[#1c2624] border-emerald-500' : 'bg-[#151322] border-[#3a3352]'}`}>
+                        <div>
+                          <div className="text-sm text-white flex items-center gap-1.5"><PixelIcon name="trophy" size={13} /><span>{ac.title}</span></div>
+                          <div className="text-gray-400 mt-0.5">{ac.desc}</div>
+                        </div>
+                        {claimed ? (
+                          <span className="text-emerald-300 font-bold shrink-0">受取済</span>
+                        ) : done ? (
+                          <button
+                            onClick={() => setSave((prev) => ({
+                              ...prev,
+                              crystals: prev.crystals + ac.rewardCrystal,
+                              claimedAchievements: [...prev.claimedAchievements, ac.id],
+                            }))}
+                            className="pixel-btn bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1 text-white flex items-center gap-1 cursor-pointer shrink-0"
+                          >
+                            <span>受取</span><PixelIcon name="crystal" size={12} /><span>+{ac.rewardCrystal}</span>
+                          </button>
+                        ) : (
+                          <span className="text-sky-300 flex items-center gap-1 shrink-0"><PixelIcon name="crystal" size={12} />+{ac.rewardCrystal}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </main>
+          )}
+
+          {screen === 'battle' && (
+            <BattleView save={save} stage={currentStage} playerStats={playerStats} onEnd={handleBattleEnd} />
+          )}
+
+          {screen === 'result' && lastResult && (
+            <main className="w-full max-w-2xl pixel-box p-4 flex flex-col gap-3">
+              <div className="text-center border-b border-[#3a3352] pb-2">
+                <div className="font-pixel-en text-sm md:text-base text-rose-400">ADVENTURE ENDED</div>
+                <div className="text-xs text-gray-300 mt-1">{currentStage.name} Wave {lastResult.wave} まで到達</div>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs">
+                <div className="bg-[#151322] p-2 border border-[#3a3352]"><div className="text-gray-400">討伐数</div><div className="text-base text-white">{lastResult.kills}体</div></div>
+                <div className="bg-[#151322] p-2 border border-[#3a3352]"><div className="text-gray-400">ゴールド</div><div className="text-base text-yellow-300">+{lastResult.goldEarned}G</div></div>
+                <div className="bg-[#151322] p-2 border border-[#3a3352]"><div className="text-gray-400">クリスタル</div><div className="text-base text-sky-300">+{lastResult.crystalsEarned}</div></div>
+                <div className="bg-[#151322] p-2 border border-[#3a3352]"><div className="text-gray-400">強化石</div><div className="text-base text-purple-300">+{lastResult.stonesEarned}</div></div>
+              </div>
+              <div className="max-h-40 overflow-y-auto flex flex-col gap-1 bg-[#151322] p-2 border border-[#3a3352]">
+                {lastResult.loot.length === 0 ? (
+                  <div className="text-xs text-gray-500 text-center py-3">ドロップ装備なし</div>
+                ) : (
+                  lastResult.loot.map((item) => (
+                    <div key={item.id} className={`text-xs flex items-center justify-between ${RARITY_COLORS[item.rarity].split(' ')[0]}`}>
+                      <span className="flex items-center gap-1.5"><PixelIcon name={SLOT_ICONS[item.slot]} size={12} /><span>[{item.rarity}] {item.name}</span></span>
+                      <span>値:{item.baseStat}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+              <button onClick={() => setScreen('town')} className="pixel-btn bg-purple-700 hover:bg-purple-600 py-2.5 text-sm text-white font-bold cursor-pointer">
+                拠点に戻る
+              </button>
+            </main>
+          )}
+        </div>
+      );
+    }
+
+    function HeroPreviewCanvas() {
+      const ref = useRef(null);
+      useEffect(() => {
+        const canvas = ref.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawPixelSprite(ctx, HERO_SPRITE, 4, 4, 3, false);
+      }, []);
+      return <canvas ref={ref} width={64} height={64} />;
+    }
+
+    function BattleView({ save, stage, playerStats, onEnd }) {
+      const canvasRef = useRef(null);
+      const [speed, setSpeed] = useState(1);
+      const [potions, setPotions] = useState(save.potionsMax);
+      const [levelUpChoices, setLevelUpChoices] = useState(null);
+      const [battleLog, setBattleLog] = useState([`${stage.name} の探索を開始した！`]);
+
+      const [run, setRun] = useState({
+        hp: playerStats.maxHp,
+        maxHp: playerStats.maxHp,
+        xp: 0,
+        maxXp: 35,
+        level: 1,
+        kills: 0,
+        wave: 1,
+        goldEarned: 0,
+        crystalsEarned: 0,
+        stonesEarned: 0,
+        loot: [],
+        activeBlessings: [],
+        atkMult: 1,
+        cdrBonus: 0,
+        critBonus: 0,
+        lifesteal: playerStats.lifesteal,
+        dropBonus: playerStats.drop,
+        iceShardOnCrit: 0,
+        shieldOnKill: 0,
+        desperatePower: false,
+        greedCurse: false,
+      });
+
+      const equippedSkillDefs = useMemo(
+        () => save.equippedSkills.map((id) => SKILLS.find((s) => s.id === id)).filter(Boolean),
+        [save.equippedSkills]
+      );
+
+      const [skillTimers, setSkillTimers] = useState(() => {
+        const obj = {};
+        equippedSkillDefs.forEach((s) => (obj[s.id] = 0.5));
+        return obj;
+      });
+
+      const stateRef = useRef({
+        bgOffset: 0,
+        heroBob: 0,
+        heroFlash: 0,
+        enemy: null,
+        particles: [],
+        floatingTexts: [],
+      });
+
+      const pushLog = (msg) => setBattleLog((prev) => [msg, ...prev].slice(0, 4));
+
+      const usePotion = () => {
+        if (potions <= 0 || run.hp >= run.maxHp || levelUpChoices) return;
+        setPotions((p) => p - 1);
+        const heal = Math.floor(run.maxHp * 0.45);
+        setRun((prev) => ({ ...prev, hp: Math.min(prev.maxHp, prev.hp + heal) }));
+        stateRef.current.floatingTexts.push({ x: 75, y: 110, text: `+${heal}`, color: '#34d399', life: 1.0 });
+        pushLog(`ポーション使用！ HPを ${heal} 回復した`);
+      };
+
+      const handlePickChoice = (card) => {
+        setRun((prev) => {
+          const updated = card.apply(prev);
+          const existing = updated.activeBlessings.find((b) => b.id === card.id);
+          const nextList = existing
+            ? updated.activeBlessings.map((b) => (b.id === card.id ? { ...b, count: b.count + 1 } : b))
+            : [...updated.activeBlessings, { id: card.id, name: card.name, count: 1, rarity: card.rarity }];
+          return { ...updated, activeBlessings: nextList };
+        });
+        pushLog(`祝福「${card.name}」を獲得！`);
+        setLevelUpChoices(null);
+      };
+
+      useEffect(() => {
+        let animId;
+        let lastTime = performance.now();
+
+        const tick = (now) => {
+          const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+          lastTime = now;
+          const dt = levelUpChoices ? 0 : rawDt * speed;
+          const st = stateRef.current;
+
+          if (dt > 0) {
+            if (st.heroFlash > 0) st.heroFlash = Math.max(0, st.heroFlash - dt);
+
+            if (!st.enemy) {
+              st.bgOffset = (st.bgOffset + 75 * dt) % 320;
+              st.heroBob += dt * 10;
+
+              if (Math.random() < dt * 1.9) {
+                const isBoss = (run.kills + 1) % 10 === 0;
+                const scale = (1 + (run.wave - 1) * 0.24) * stage.mult;
+                const mobPool = [
+                  { name: 'フォレストスライム', sprite: SLIME_SPRITE, hpMult: 1.0, atkMult: 1.0 },
+                  { name: '氷牙の魔狼', sprite: WOLF_SPRITE, hpMult: 1.15, atkMult: 1.2 },
+                  { name: 'ホブゴブリン', sprite: GOBLIN_SPRITE, hpMult: 1.35, atkMult: 1.1 },
+                ];
+                const picked = mobPool[Math.floor(Math.random() * mobPool.length)];
+                st.enemy = {
+                  name: isBoss ? '【BOSS】深淵の氷魔将' : picked.name,
+                  sprite: isBoss ? BOSS_SPRITE : picked.sprite,
+                  x: 245,
+                  hp: Math.floor((isBoss ? 220 : 52 * picked.hpMult) * scale),
+                  maxHp: Math.floor((isBoss ? 220 : 52 * picked.hpMult) * scale),
+                  atk: Math.floor((isBoss ? 19 : 7 * picked.atkMult) * scale),
+                  attackTimer: 1.3,
+                  flash: 0,
+                  isBoss,
+                  slowTimer: 0,
+                };
+              }
+            } else {
+              const en = st.enemy;
+              if (en.flash > 0) en.flash = Math.max(0, en.flash - dt);
+              if (en.slowTimer > 0) en.slowTimer = Math.max(0, en.slowTimer - dt);
+
+              const totalCdr = Math.min(70, playerStats.cdr + run.cdrBonus) / 100;
+              const totalCrit = Math.min(90, playerStats.crit + run.critBonus);
+              const desperateBonus = run.desperatePower && run.hp <= run.maxHp * 0.5 ? 0.75 : 0;
+              const currentAtk = Math.floor(playerStats.atk * (run.atkMult + desperateBonus));
+
+              setSkillTimers((prevTimers) => {
+                const nextTimers = { ...prevTimers };
+                equippedSkillDefs.forEach((sk) => {
+                  nextTimers[sk.id] = (nextTimers[sk.id] ?? 0) - dt;
+                  if (nextTimers[sk.id] <= 0 && en.hp > 0) {
+                    nextTimers[sk.id] = sk.cooldown * (1 - totalCdr);
+                    if (sk.type === 'heal') {
+                      const healAmt = Math.floor(run.maxHp * 0.22);
+                      setRun((r) => ({ ...r, hp: Math.min(r.maxHp, r.hp + healAmt) }));
+                      st.floatingTexts.push({ x: 75, y: 112, text: `+${healAmt}`, color: '#34d399', life: 0.9 });
+                    } else {
+                      const isCrit = Math.random() * 100 < totalCrit;
+                      let dmg = Math.floor(currentAtk * sk.damageMult * (isCrit ? 1.85 : 1));
+                      if (isCrit && run.iceShardOnCrit > 0) {
+                        const extra = Math.floor(currentAtk * 0.8 * run.iceShardOnCrit);
+                        dmg += extra;
+                        st.floatingTexts.push({ x: en.x + 25, y: 88, text: `氷刃+${extra}`, color: '#bae6fd', life: 0.7 });
+                      }
+                      en.hp -= dmg;
+                      en.flash = 0.12;
+                      if (sk.type === 'nova' || sk.type === 'blizzard' || sk.type === 'zero') en.slowTimer = 3.0;
+                      st.floatingTexts.push({
+                        x: en.x + 12 + (Math.random() * 16 - 8),
+                        y: 105,
+                        text: isCrit ? `${dmg}!` : `${dmg}`,
+                        color: isCrit ? '#facc15' : '#7dd3fc',
+                        life: 0.85,
+                      });
+                      for (let i = 0; i < 10; i++) {
+                        st.particles.push({
+                          x: en.x + 20,
+                          y: 132,
+                          vx: (Math.random() - 0.5) * 130,
+                          vy: (Math.random() - 0.8) * 110,
+                          color: sk.type === 'slash' ? '#ffffff' : '#38bdf8',
+                          life: 0.45,
+                        });
+                      }
+                    }
+                  }
+                });
+                return nextTimers;
+              });
+
+              if (en.hp <= 0) {
+                const goldGain = Math.floor((en.isBoss ? 50 : 12) * stage.mult * (1 + run.wave * 0.15) * (run.greedCurse ? 1.5 : 1));
+                const xpGain = en.isBoss ? 48 : 16;
+                const crystalGain = en.isBoss
+                  ? (stage.id === 'castle' ? 5 : 3) + Math.floor(run.wave / 10)
+                  : Math.random() < (stage.id === 'forest' ? 0.04 : 0.09) ? 1 : 0;
+                const stoneGain = en.isBoss
+                  ? (stage.id === 'forest' ? 2 : 5)
+                  : stage.id !== 'forest' && Math.random() < 0.28 ? 1 : 0;
+                const dropChance = (en.isBoss ? 0.9 : 0.34) + run.dropBonus * 0.005;
+                const droppedItem = Math.random() < dropChance
+                  ? generateEquipment(run.wave + (en.isBoss ? 3 : 0), run.dropBonus, stage.mult)
+                  : null;
+
+                if (droppedItem) pushLog(`【装備】${droppedItem.name} (${droppedItem.rarity}) を獲得！`);
+
+                setRun((prev) => {
+                  const nextKills = prev.kills + 1;
+                  const nextWave = Math.floor(nextKills / 5) + 1;
+                  let nextXp = prev.xp + xpGain;
+                  let nextLevel = prev.level;
+                  let nextMaxXp = prev.maxXp;
+
+                  if (nextXp >= nextMaxXp) {
+                    nextXp -= nextMaxXp;
+                    nextLevel += 1;
+                    nextMaxXp = Math.floor(nextMaxXp * 1.28);
+                    const ownedSingleIds = prev.activeBlessings.map((b) => b.id);
+                    const available = BLESSING_POOL.filter((c) => c.repeatable || !ownedSingleIds.includes(c.id));
+                    setLevelUpChoices([...available].sort(() => Math.random() - 0.5).slice(0, 3));
+                  }
+
+                  return {
+                    ...prev,
+                    hp: Math.min(prev.maxHp, prev.hp + prev.lifesteal + prev.shieldOnKill),
+                    kills: nextKills,
+                    wave: nextWave,
+                    xp: nextXp,
+                    maxXp: nextMaxXp,
+                    level: nextLevel,
+                    goldEarned: prev.goldEarned + goldGain,
+                    crystalsEarned: prev.crystalsEarned + crystalGain,
+                    stonesEarned: prev.stonesEarned + stoneGain,
+                    loot: droppedItem ? [...prev.loot, droppedItem] : prev.loot,
+                  };
+                });
+                st.enemy = null;
+              } else {
+                const speedFactor = en.slowTimer > 0 ? 0.55 : 1.0;
+                en.attackTimer -= dt * speedFactor;
+                if (en.attackTimer <= 0) {
+                  en.attackTimer = 1.45;
+                  st.heroFlash = 0.15;
+                  const dmgTaken = Math.max(1, Math.floor(en.atk * (run.greedCurse ? 1.35 : 1)));
+                  st.floatingTexts.push({ x: 68, y: 112, text: `-${dmgTaken}`, color: '#f43f5e', life: 0.85 });
+                  setRun((prev) => {
+                    const nextHp = prev.hp - dmgTaken;
+                    if (nextHp <= 0) setTimeout(() => onEnd({ ...prev, hp: 0 }), 50);
+                    return { ...prev, hp: Math.max(0, nextHp) };
+                  });
+                }
+              }
+            }
+
+            st.particles.forEach((p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+            st.particles = st.particles.filter((p) => p.life > 0);
+            st.floatingTexts.forEach((t) => { t.y -= 28 * dt; t.life -= dt; });
+            st.floatingTexts = st.floatingTexts.filter((t) => t.life > 0);
+          }
+
+          const canvas = canvasRef.current;
+          if (canvas) {
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+            ctx.fillStyle = stage.bgSky;
+            ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = stage.bgHill;
+            for (let i = -1; i < 6; i++) {
+              ctx.fillRect(i * 80 - ((st.bgOffset * 0.4) % 80), 96, 62, 54);
+            }
+            ctx.fillStyle = stage.bgGround;
+            ctx.fillRect(0, 150, W, 30);
+            ctx.fillStyle = '#475569';
+            for (let i = -1; i < 12; i++) {
+              ctx.fillRect(i * 32 - (st.bgOffset % 32), 150, 18, 4);
+            }
+            const bobY = st.enemy ? 0 : Math.sin(st.heroBob) * 2.5;
+            drawPixelSprite(ctx, HERO_SPRITE, 48, 96 + bobY, 3, st.heroFlash > 0);
+
+            if (st.enemy) {
+              const en = st.enemy;
+              const scale = en.isBoss ? 4 : 3.2;
+              const ey = en.isBoss ? 98 : 112;
+              drawPixelSprite(ctx, en.sprite, en.x, ey, scale, en.flash > 0);
+              const barW = en.isBoss ? 72 : 48;
+              ctx.fillStyle = '#0f0d1a';
+              ctx.fillRect(en.x, ey - 10, barW, 6);
+              ctx.fillStyle = en.isBoss ? '#c084fc' : '#f43f5e';
+              ctx.fillRect(en.x + 1, ey - 9, Math.max(0, (barW - 2) * (en.hp / en.maxHp)), 4);
+            }
+
+            st.particles.forEach((p) => { ctx.fillStyle = p.color; ctx.fillRect(Math.floor(p.x), Math.floor(p.y), 3, 3); });
+            ctx.font = 'bold 12px "DotGothic16", monospace';
+            st.floatingTexts.forEach((t) => {
+              ctx.fillStyle = '#0f0d1a';
+              ctx.fillText(t.text, Math.floor(t.x) + 1, Math.floor(t.y) + 1);
+              ctx.fillStyle = t.color;
+              ctx.fillText(t.text, Math.floor(t.x), Math.floor(t.y));
+            });
+          }
+          animId = requestAnimationFrame(tick);
+        };
+
+        animId = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(animId);
+      }, [speed, levelUpChoices, equippedSkillDefs, playerStats, run, stage, onEnd]);
+
+      const cardRarityBorder = {
+        Normal: 'border-sky-400 bg-[#1e1b2e] hover:bg-[#2a2540]',
+        Rare: 'border-yellow-400 bg-[#262033] hover:bg-[#332a45]',
+        Cursed: 'border-rose-500 bg-[#291726] hover:bg-[#381d33]',
+      };
+
+      return (
+        <main className="w-full max-w-4xl flex flex-col gap-3 relative">
+          <div className="pixel-box p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-3">
+              <span className="text-purple-300 font-bold">{stage.name}</span>
+              <span>Wave: <b className="text-yellow-300">{run.wave}</b></span>
+              <span>Lv: <b className="text-sky-300">{run.level}</b></span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3].map((sp) => (
+                <button
+                  key={sp}
+                  onClick={() => setSpeed(sp)}
+                  className={`pixel-btn px-2 py-0.5 cursor-pointer ${speed === sp ? 'bg-amber-600 text-white' : 'bg-[#151322] text-gray-400'}`}
+                >
+                  {sp}x
+                </button>
+              ))}
+              <button onClick={() => onEnd(run)} className="pixel-btn bg-gray-700 hover:bg-gray-600 px-2.5 py-0.5 text-white ml-1 cursor-pointer">
+                帰還する
+              </button>
+            </div>
+          </div>
+
+          <div className="pixel-box p-1 bg-[#0a0910]">
+            <canvas ref={canvasRef} width={360} height={180} className="w-full h-52 md:h-72 block" />
+          </div>
+
+          <div className="pixel-box p-3 flex flex-col gap-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+              <div>
+                <div className="flex justify-between mb-0.5">
+                  <span className="text-emerald-300 flex items-center gap-1"><PixelIcon name="heart" size={12} /> HP</span>
+                  <span>{run.hp} / {run.maxHp}</span>
+                </div>
+                <div className="w-full h-3 bg-[#12101c] border border-gray-600">
+                  <div className="h-full bg-emerald-500 transition-all" style={{ width: `${Math.max(0, Math.min(100, (run.hp / run.maxHp) * 100))}%` }} />
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between mb-0.5">
+                  <span className="text-sky-300 flex items-center gap-1"><PixelIcon name="star" size={12} /> XP (Lv.{run.level})</span>
+                  <span>{run.xp} / {run.maxXp}</span>
+                </div>
+                <div className="w-full h-3 bg-[#12101c] border border-gray-600">
+                  <div className="h-full bg-sky-400 transition-all" style={{ width: `${Math.max(0, Math.min(100, (run.xp / run.maxXp) * 100))}%` }} />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#3a3352]">
+              <div className="flex items-center gap-2 flex-wrap">
+                {equippedSkillDefs.map((sk) => (
+                  <div key={sk.id} className="bg-[#151322] border border-[#4a4266] px-2 py-1 text-xs flex items-center gap-1.5">
+                    <PixelIcon name={sk.icon} size={13} />
+                    <span>{sk.name}</span>
+                    <span className="text-[10px] text-gray-400">{Math.max(0, skillTimers[sk.id] ?? 0).toFixed(1)}s</span>
+                  </div>
+                ))}
+              </div>
+              <button
+                disabled={potions <= 0 || run.hp >= run.maxHp}
+                onClick={usePotion}
+                className="pixel-btn bg-rose-700 hover:bg-rose-600 px-3 py-1.5 text-xs text-white font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <PixelIcon name="potion" size={13} />
+                <span>回復薬 ({potions}/{save.potionsMax})</span>
+              </button>
+            </div>
+
+            <div className="bg-[#12101c] border border-[#2f2945] p-2 text-[11px] text-gray-300 flex flex-col gap-0.5">
+              {battleLog.map((line, i) => (
+                <div key={i} className={i === 0 ? 'text-white' : 'text-gray-500'}>&gt; {line}</div>
+              ))}
+            </div>
+          </div>
+
+          {levelUpChoices && (
+            <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+              <div className="w-full max-w-2xl pixel-box-gold p-4 flex flex-col gap-3">
+                <div className="text-center">
+                  <div className="font-pixel-en text-sm text-yellow-300">LEVEL UP!</div>
+                  <div className="text-xs text-gray-300 mt-1">精霊の祝福を1つ選択してください</div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  {levelUpChoices.map((card) => (
+                    <button
+                      key={card.id}
+                      onClick={() => handlePickChoice(card)}
+                      className={`pixel-btn p-3 flex flex-col items-center text-center gap-1.5 cursor-pointer ${cardRarityBorder[card.rarity]}`}
+                    >
+                      <span className="text-[10px] px-1.5 py-0.5 bg-black/40 text-gray-200">{card.rarity}</span>
+                      <PixelIcon name={card.icon} size={22} />
+                      <div className="text-xs font-bold text-white">{card.name}</div>
+                      <div className="text-[11px] text-gray-300 leading-snug">{card.desc}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
