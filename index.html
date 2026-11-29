@@ -19,7 +19,7 @@
       background-color: #0b0d14;
       color: #eef2ff;
       min-height: 100vh;
-      padding: 16px 12px 32px;
+      padding: 16px 12px 40px;
       line-height: 1.45;
     }
 
@@ -418,6 +418,34 @@
       font-size: 12px;
     }
 
+    /* Live Preview Card below UI */
+    .preview-footer-card {
+      margin-top: 8px;
+      padding: 14px 16px;
+      background: #0e121e;
+      border: 2px solid #2b334d;
+      box-shadow: inset 0 0 0 1px #080a10;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .preview-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .preview-box {
+      padding: 10px 12px;
+      background: #131827;
+      border: 1px solid #2b334d;
+    }
+
     .hidden {
       display: none !important;
     }
@@ -436,7 +464,7 @@
     <header class="pixel-panel header">
       <div>
         <div class="title-main">SILVER FROST CHRONICLE</div>
-        <div class="title-sub">銀髪精霊のハクスラ×ローグライク・オートRPG（HTMLスタンドアロン版）</div>
+        <div class="title-sub">銀髪精霊のハクスラ×ローグライク・オートRPG</div>
       </div>
       <div class="res-bar">
         <div class="pixel-panel-dark res-chip">
@@ -544,6 +572,9 @@
       <!-- Tab Content Container -->
       <main id="town-content"></main>
     </div>
+
+    <!-- Live Status & Build Summary Card placed below main UI -->
+    <section id="live-build-card" class="preview-footer-card"></section>
   </div>
 
   <script>
@@ -961,7 +992,7 @@
     /* =========================================================
        3. SAVE & STATE MANAGEMENT
        ========================================================= */
-    const STORAGE_KEY = 'silver_frost_chronicle_html_v1';
+    const STORAGE_KEY = 'silver_frost_chronicle_html_v2';
 
     function createInitialSave() {
       const starterWeapon = generateRandomGear(1, 0, 'magic');
@@ -1058,7 +1089,7 @@
     }
 
     /* =========================================================
-       4. TOWN UI RENDERING
+       4. TOWN & PREVIEW CARD RENDERING
        ========================================================= */
     function renderGearCardHTML(item, equippedRef, actionsHTML) {
       const meta = RARITY_META[item.rarity];
@@ -1102,6 +1133,48 @@
             ${legHTML}
           </div>
           <div class="gear-actions">${actionsHTML}</div>
+        </div>
+      `;
+    }
+
+    function renderLiveBuildCard() {
+      const card = document.getElementById('live-build-card');
+      const cls = CLASS_DEFS[save.selectedClass];
+      const stage = STAGES.find((s) => s.id === save.selectedStageId) || STAGES[0];
+      const st = computeStats();
+      const equippedCount = Object.values(save.equippedGear).filter(Boolean).length;
+      const skillNames = save.equippedSkillIds
+        .map((id) => SKILLS.find((s) => s.id === id)?.name)
+        .filter(Boolean);
+
+      card.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${renderPixelIconSVG(cls.icon, 16)}
+            <strong style="font-size:13px;color:#ddd6fe;">遠征ビルド・リアルタイム概要</strong>
+          </div>
+          <span class="font-num text-muted" style="font-size:11px;">累計討伐 ${save.stats.totalKills} / 遠征 ${save.stats.totalRuns}回</span>
+        </div>
+        <div class="preview-grid">
+          <div class="preview-box">
+            <div class="stat-label">選択クラス＆ステージ</div>
+            <div style="font-size:12px;margin-top:4px;color:#fde68a;">${cls.name}（${cls.subtitle}）</div>
+            <div style="font-size:12px;margin-top:2px;color:#cbd5e1;">${stage.name}</div>
+          </div>
+          <div class="preview-box">
+            <div class="stat-label">戦闘力目安（HP / ATK）</div>
+            <div class="font-num" style="font-size:12px;margin-top:4px;">
+              <span class="text-emerald">HP ${st.maxHp}</span> / <span class="text-amber">ATK ${st.atk}</span>
+            </div>
+            <div style="font-size:11px;margin-top:2px;color:#94a3b8;">装備 ${equippedCount}/4 枠・レジェンダリー ${st.legendaryEffects.length}個</div>
+          </div>
+          <div class="preview-box">
+            <div class="stat-label">セット中スキル（${skillNames.length}/3）</div>
+            <div style="font-size:12px;margin-top:4px;color:#67e8f9;">
+              ${skillNames.length > 0 ? skillNames.join(' / ') : '未セット'}
+            </div>
+            <div style="font-size:11px;margin-top:2px;color:#94a3b8;">所持装備 ${save.inventory.length}/40</div>
+          </div>
         </div>
       `;
     }
@@ -1506,6 +1579,8 @@
           };
         });
       }
+
+      renderLiveBuildCard();
     }
 
     /* =========================================================
