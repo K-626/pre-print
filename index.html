@@ -1073,7 +1073,10 @@
         skyTop: '#02030d', skyBottom: '#101a52', farHill: '#0a1038', groundTop: '#fde68a', groundBody: '#1b1f4d', enemyPool: ['dark_knight', 'thunder_wisp', 'sniper', 'dark_mage', 'cannon', 'treant', 'wraith', 'bomber'], bossType: 'wyrm' },
       { id: 'end_throne', name: '10. 終末の玉座', recommendedPower: 9000, enemyHpMult: 260, enemyAtkMult: 90, rewardMult: 150,
         skyTop: '#000000', skyBottom: '#2a0a14', farHill: '#14050a', groundTop: '#b91c1c', groundBody: '#1a0508', enemyPool: ['dark_knight', 'flame_spirit', 'thunder_wisp', 'sniper', 'dark_mage', 'cannon', 'bomber', 'wraith', 'treant', 'skeleton'], bossType: 'golem' },
-      { id: 'score_attack', score: true, name: '★ スコアアタック', recommendedPower: 0, enemyHpMult: 10, enemyAtkMult: 6, rewardMult: 4,
+      { id: 'target_arena', target: true, unlockClears: 3, name: '11. 不死の標的場', recommendedPower: 0, enemyHpMult: 12, enemyAtkMult: 7, rewardMult: 7,
+        skyTop: '#101820', skyBottom: '#1d3a3a', farHill: '#12302c', groundTop: '#a3e635', groundBody: '#23301a',
+        enemyPool: ['slime', 'wolf', 'bat', 'spider', 'imp', 'skeleton', 'archer', 'dark_knight', 'thunder_wisp', 'dark_mage', 'bomber', 'flame_spirit', 'treant', 'golem', 'wraith', 'sniper', 'cannon'], bossType: 'golem' },
+      { id: 'score_attack', score: true, target: true, name: '★ スコアアタック', recommendedPower: 0, enemyHpMult: 10, enemyAtkMult: 6, rewardMult: 4,
         skyTop: '#0b1020', skyBottom: '#1b2a5a', farHill: '#0f1838', groundTop: '#f59e0b', groundBody: '#1f1b3a',
         enemyPool: ['slime', 'wolf', 'bat', 'spider', 'imp', 'skeleton', 'archer', 'dark_knight', 'thunder_wisp', 'dark_mage', 'bomber', 'flame_spirit', 'treant', 'golem', 'wraith'], bossType: 'golem' },
     ];
@@ -1081,7 +1084,11 @@
     function calcScore() {
       return Math.round((sim.killsInRun * 100 + sim.bossesInRun * 2500 + (sim.elitesInRun || 0) * 400 + (sim.maxCombo || 0) * 80) * (1 + ((sim.stage && sim.stage.stageRank) || 0) * 0.5));
     }
-    function stageUnlocked(i) { return i === 0 || !!STAGES[i].score || ((save.stageClears || {})[STAGES[i - 1].id] > 0); }
+    function stageUnlocked(i) {
+      if (i === 0 || STAGES[i].score) return true;
+      if (STAGES[i].unlockClears) return Object.keys(save.stageClears || {}).filter((k) => k !== 'score_attack' && k !== 'target_arena').length >= STAGES[i].unlockClears;
+      return (save.stageClears || {})[STAGES[i - 1].id] > 0;
+    }
     const STAGE_RANK_MAX = 9999;
     const RANK_HP = 1.9, RANK_ATK = 1.45, RANK_REW = 1.3;
     function rankPow(f, r) { return Math.pow(f, Math.min(r, 430)); }
@@ -1112,7 +1119,7 @@
       if (a.stat === 'bosses') return save.stats.totalBosses;
       if (a.stat === 'legend') return save.stats.legendariesFound;
       if (a.stat === 'runs') return save.stats.totalRuns || 0;
-      if (a.stat === 'stages') return Object.keys(save.stageClears || {}).filter((k) => k !== 'score_attack').length;
+      if (a.stat === 'stages') return Object.keys(save.stageClears || {}).filter((k) => k !== 'score_attack' && k !== 'target_arena').length;
       return 0;
     }
     function skillSlotMax() {
@@ -1293,9 +1300,9 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
           const sel = save.selectedStageId === g.id ? 'active-cyan' : '';
           return `<div class="pixel-panel-dark" style="padding:10px;${un ? '' : 'opacity:.55;'}">
             <button type="button" class="card-choice ${sel}" data-pick="${g.id}" ${un ? '' : 'disabled'} style="width:100%;text-align:left;margin:0;">
-              <div style="display:flex;justify-content:space-between;gap:8px;"><strong style="font-size:14px;color:#fff;">${g.name}${rk ? ' [R' + rk + ']' : ''}</strong><span class="font-num text-amber" style="font-size:11px;">${g.score ? 'SCORE ATTACK' : '推奨戦力 ' + g.recommendedPower}</span></div>
-              <div style="font-size:11px;color:#94a3b8;margin-top:4px;">${g.score ? '制限時間3分／撃破・ボス・エリート・コンボでスコア加算（難易度ランクで倍率UP）／自己ベスト ' + (save.scoreBest || 0) : '出現: ' + g.enemyPool.map((k) => ENEMY_JP[k] || k).join('・') + ' / ボス: ' + (ENEMY_JP[g.bossType] || g.bossType)}</div>
-              ${un ? '' : '<div style="font-size:11px;color:#fca5a5;margin-top:4px;">前のステージのボスを倒すと解放</div>'}
+              <div style="display:flex;justify-content:space-between;gap:8px;"><strong style="font-size:14px;color:#fff;">${g.name}${rk ? ' [R' + rk + ']' : ''}</strong><span class="font-num text-amber" style="font-size:11px;">${g.score ? 'SCORE ATTACK' : g.target ? 'ADAPTIVE' : '推奨戦力 ' + g.recommendedPower}</span></div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:4px;">${g.score ? '制限時間3分／不死の的の被弾数で敵が増減・強化／スコア加算（難易度ランクで倍率UP）／自己ベスト ' + (save.scoreBest || 0) : g.target ? '不死の的が受けた攻撃数に応じて、敵の数と強さが調整される（攻撃が多いほど強敵が大量に出現）／前提：3ステージ制覇' : '出現: ' + g.enemyPool.map((k) => ENEMY_JP[k] || k).join('・') + ' / ボス: ' + (ENEMY_JP[g.bossType] || g.bossType)}</div>
+              ${un ? '' : '<div style="font-size:11px;color:#fca5a5;margin-top:4px;">' + (g.unlockClears ? g.unlockClears + 'つのステージのボスを倒すと解放' : '前のステージのボスを倒すと解放') + '</div>'}
             </button>
             ${un ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap;">
               <span style="font-size:11px;color:#cbd5e1;">難易度 R${rk}（到達 R${bestR}）: 敵HP x${rankPow(RANK_HP, rk).toFixed(1)} / 敵攻撃 x${rankPow(RANK_ATK, rk).toFixed(1)} / 報酬 x${rankPow(RANK_REW, rk).toFixed(1)}</span>
@@ -2225,7 +2232,7 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
       if (sim.runBossDmg && (en.isBoss || en.isElite)) m *= 1 + sim.runBossDmg;
       if (en.dodge && Math.random() < en.dodge) { spawnEffect(en.x, 100, 0, 0, '#94a3b8', 'MISS', '#cbd5e1'); return 0; }
       if (en.armor && m <= 1) m *= (1 - en.armor);
-      const d = Math.min(1e290, Math.max(1, Math.round(dmg * m * (1 + (sim.runElemMult || 0)) * (1 / (1 + ((sim.elapsed || 0) / 60) * 0.25)))));
+      const d = Math.min(1e290, Math.max(1, Math.round(dmg * m * (1 + (sim.runElemMult || 0)) * (1 / (1 + (gameT() / 60) * 0.25)))));
       sim.bolts = sim.bolts || [];
       if (el === 'ice') { en.slowTimer = Math.max(en.slowTimer || 0, (tag ? 2.0 : 0.8) * sb); }
       else if (el === 'fire') { en.burnT = 3; en.burnDmg = Math.max(en.burnDmg || 0, d * 0.15 * sb); }
@@ -2278,7 +2285,7 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
     function drawBattleBadges(ctx, W, gy) {
       const E = ELEM[sim.element || 'ice'], t = todInfo();
       ctx.font = 'bold 13px "DotGothic16", monospace'; ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(9,12,20,0.7)'; ctx.fillRect(6, 6, 372, 22);
+      ctx.fillStyle = 'rgba(9,12,20,0.7)'; ctx.fillRect(6, 6, sim.stage.target ? 372 : 372, 22);
       ctx.fillStyle = E.a; ctx.fillRect(10, 11, 12, 12);
       ctx.fillStyle = '#f8fafc'; ctx.fillText(`属性:${E.name} 時間:${TOD_NAMES[Math.round(t.f) % 3]} 脅威x${enemyDiff().toFixed(1)} 敵上限${enemyCap()} 敵防御${enemyDefPct()}%`, 28, 22);
       if (sim.combo >= 2 && sim.comboT > 0) {
@@ -2307,12 +2314,19 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
       ctx.textAlign = 'center';
     }
 
-    function enemyCap() { return Math.min(40, 4 + Math.floor(((sim && sim.elapsed) || 0) / 25)); }
+    function gameT() { if (!sim) return 0; return (sim.stage && sim.stage.target) ? (sim.targetHits || 0) * 0.5 : (sim.elapsed || 0); }
+    function addTargetHit(n) {
+      if (!sim || !sim.stage.target || !(n > 0)) return;
+      sim.targetHits = (sim.targetHits || 0) + n; sim.targetFlash = 0.1;
+      sim.pts = sim.pts || [];
+      for (let k = 0; k < 2; k++) sim.pts.push({ x: 640 + (Math.random() - 0.5) * 12, y: (sim.groundYRef || 194) - 80, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 60, l: 0.3, c: '#fde68a', s: 3, g: 300 });
+    }
+    function enemyCap() { return Math.min(40, 4 + Math.floor(gameT() / 25)); }
 
-    function enemyDefPct() { return Math.round((1 - 1 / (1 + (((sim && sim.elapsed) || 0) / 60) * 0.25)) * 100); }
+    function enemyDefPct() { return Math.round((1 - 1 / (1 + (gameT() / 60) * 0.25)) * 100); }
 
     function enemyDiff() {
-      const t = (sim && sim.elapsed) || 0;
+      const t = gameT();
       return 1 + (t / 60) * 0.75 + Math.pow(t / 150, 2) * 1.2;
     }
 
@@ -2657,6 +2671,12 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
       sim.fx = sim.fx.filter((f) => f.a < f.d);
       sim.pts.forEach((q) => { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += q.g * dt; q.l -= dt; P(q.c, q.x, q.y, q.s, q.s); });
       sim.pts = sim.pts.filter((q) => q.l > 0);
+      if (sim.stage.target) {
+        const tx = 640, fl = sim.targetFlash > 0;
+        if (fl) sim.targetFlash -= dt;
+        P('#78350f', tx - 3, gy - 70, 6, 70); P('#3f2a14', tx - 14, gy - 4, 28, 4);
+        disk(ctx, tx, gy - 82, 17, fl ? '#ffffff' : '#f5f5dc'); disk(ctx, tx, gy - 82, 12, fl ? '#fecaca' : '#dc2626'); disk(ctx, tx, gy - 82, 7, fl ? '#ffffff' : '#f5f5dc'); disk(ctx, tx, gy - 82, 3, '#dc2626');
+      }
       if (sim.ally) { const ay = gy - 96 + Math.sin(sim.walkTime * 5) * 4, AE = ELEM[sim.ally.el]; disk(ctx, px + 72, ay, 10, AE.a); disk(ctx, px + 72, ay, 5, AE.b); }
       (sim.eProj || []).forEach((pr) => {
         if (pr.kind === 'arrow') { P('#d6b98c', pr.x - 10, pr.y, 22, 3); P('#e5e7eb', pr.x - 14, pr.y - 1, 5, 5); }
@@ -3250,7 +3270,7 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
           if (sim.ally) {
             sim.ally.t -= dt; sim.ally.acc += dt;
             if (sim.ally.acc >= 0.6) {
-              sim.ally.acc = 0;
+              sim.ally.acc = 0; addTargetHit(1);
               const tg = sim.enemies.find((e) => e.hp > 0 && e.x <= 662);
               if (tg) { const ad = elemHit(tg, Math.round(sim.baseStats.atk * sim.runAtkMult * 0.55), sim.ally.el, false); tg.hp -= ad; tg.hitFlash = 0.1; if (ad > 0) spawnEffect(tg.x, 128, 0, 0, ELEM[sim.ally.el].a, `${ad}`, ELEM[sim.ally.el].b); }
             }
@@ -3329,11 +3349,13 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
               hitIds: new Set(),
             });
             sim.atkCount = (sim.atkCount || 0) + 1;
+            addTargetHit(1);
             if (sim.classDef.burstEvery && sim.atkCount % sim.classDef.burstEvery === 0 && sim.enemies.length) {
               sim.enemies.filter((e) => e.x <= 662).forEach((en) => { const bd = elemHit(en, Math.round(effAtk * 0.6), sim.element, true); en.hp -= bd; en.hitFlash = 0.1; spawnEffect(en.x, 132, 0, 0, ELEM[sim.element].a, `${bd}`, ELEM[sim.element].b); });
               castFx('frost_nova', sim.element);
             }
             const exN = Math.floor(sim.runExtraShot || 0) + (Math.random() < ((sim.runExtraShot || 0) % 1) ? 1 : 0);
+            addTargetHit(exN);
             for (let ex = 0; ex < exN; ex++) sim.projectiles.push({ x: sim.playerX + 20, y: 160, vx: 420, damage: Math.round(dmg * 0.7), isCrit: false, color: ELEM[sim.element].a, pierce: 1 + (sim.runPierce || 0), hitIds: new Set() });
           }
 
@@ -3381,6 +3403,7 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
                 spawnEffect(en.x + Math.random() * 20 - 10, 140 - Math.random() * 14, 0, 0, ELEM[sEl].a, `${dd}!`, ELEM[sEl].b);
               };
               sim.delayed = sim.delayed || [];
+              addTargetHit(sDef.hits || (sDef.aoe ? 3 : 1));
               if (sDef.delay) {
                 spawnEffect(sim.playerX + 220, 80, 0, 0, '#fb923c', '隕石召喚…', '#fdba74');
                 castFx('meteor', sEl, sDef.delay + 0.1);
