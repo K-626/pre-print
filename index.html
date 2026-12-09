@@ -6,7 +6,7 @@
   <title>SILVER FROST CHRONICLE - ピクセル・ハクスラ×ローグライク</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=block" rel="stylesheet" />
   <style>
     * {
       box-sizing: border-box;
@@ -519,6 +519,10 @@
     .data-msg { min-height: 18px; font-size: 12px; }
     textarea, input { -webkit-user-select: text; user-select: text; touch-action: auto; }
     .data-box textarea { width: 100%; box-sizing: border-box; background: #0b0d14; color: #e2e8f0; border: 2px solid #3c4668; padding: 8px; font-size: 16px; font-family: monospace; resize: vertical; }
+    html, body, button, input, textarea, select, .modal-backdrop, .picker-box { font-family: 'DotGothic16', 'Press Start 2P', monospace; }
+    * { font-synthesis: none; -webkit-font-smoothing: none; font-smooth: never; text-rendering: optimizeSpeed; }
+    b, strong, h1, h2, h3, th { font-weight: normal; }
+    .title-main, .font-pixel-en { font-family: 'Press Start 2P', 'DotGothic16', monospace; }
   </style>
 </head>
 <body>
@@ -2452,19 +2456,19 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
     }
     function drawBattleBadges(ctx, W, gy) {
       const E = ELEM[sim.element || 'ice'], t = todInfo();
-      ctx.font = 'bold 13px "DotGothic16", monospace'; ctx.textAlign = 'left';
+      ctx.font = '13px "DotGothic16", monospace'; ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(9,12,20,0.7)'; ctx.fillRect(6, 6, sim.stage.target ? 372 : 372, 22);
       ctx.fillStyle = E.a; ctx.fillRect(10, 11, 12, 12);
       ctx.fillStyle = '#f8fafc'; ctx.fillText(`属性:${E.name} 時間:${TOD_NAMES[Math.round(t.f) % 3]} 脅威x${enemyDiff().toFixed(1)} 敵上限${enemyCap()} 敵防御${enemyDefPct()}%`, 28, 22);
       if (sim.combo >= 2 && sim.comboT > 0) {
         const pop = 1 + Math.max(0, sim.comboPop || 0) * 2;
-        ctx.save(); ctx.textAlign = 'right'; ctx.font = `bold ${Math.round(16 * pop)}px "DotGothic16", monospace`;
+        ctx.save(); ctx.textAlign = 'right'; ctx.font = `${Math.round(16 * pop)}px "DotGothic16", monospace`;
         ctx.fillStyle = 'rgba(9,12,20,0.7)'; ctx.fillText(`${sim.combo} COMBO`, W - 9, 31);
         ctx.fillStyle = sim.combo >= 20 ? '#f97316' : (sim.combo >= 10 ? '#facc15' : '#e2e8f0'); ctx.fillText(`${sim.combo} COMBO`, W - 10, 30);
         ctx.restore();
       }
       if (sim.stage.score) {
-        ctx.font = 'bold 12px "DotGothic16", monospace'; ctx.textAlign = 'left';
+        ctx.font = '12px "DotGothic16", monospace'; ctx.textAlign = 'left';
         ctx.fillStyle = 'rgba(9,12,20,0.75)'; ctx.fillRect(6, 56, 206, 20);
         ctx.fillStyle = '#fde68a'; ctx.fillText(`SCORE ${calcScore()}  残り${Math.max(0, Math.ceil(SCORE_TIME - sim.elapsed))}秒`, 12, 70);
         ctx.textAlign = 'center';
@@ -2482,7 +2486,8 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
       ctx.textAlign = 'center';
     }
 
-    function gameT() { if (!sim) return 0; return (sim.stage && sim.stage.target) ? (sim.targetHits || 0) * 0.5 : (sim.elapsed || 0); }
+    function gameT() { if (!sim) return 0; if (sim.stage && sim.stage.score) return (sim.targetHits || 0) * 0.5 * 2.5 + 60;
+      return (sim.stage && sim.stage.target) ? (sim.targetHits || 0) * 0.5 : (sim.elapsed || 0); }
     function addTargetHit(n) {
       if (!sim || !sim.stage.target || !(n > 0)) return;
       sim.targetHits = (sim.targetHits || 0) + n; sim.targetFlash = 0.1;
@@ -2495,7 +2500,9 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
 
     function enemyDiff() {
       const t = gameT();
-      return 1 + (t / 60) * 0.75 + Math.pow(t / 150, 2) * 1.2;
+      let v = 1 + (t / 60) * 0.75 + Math.pow(t / 150, 2) * 1.2;
+      if (sim && sim.stage && sim.stage.target && v > 100) v = 100 * Math.pow(1.012, Math.min(2000, v - 100));
+      return v;
     }
 
     function calcDps(effAtk, effCrit, effCdr) {
@@ -2825,7 +2832,7 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
         if (en.charge.kind === 'quake') P('#ef4444', px - 20, gy - 8, Math.max(0, en.x - px + 20), 8);
         else for (let v = 0; v < 3; v++) P('#fb923c', px, gy - 44 + (v - 1) * 10, Math.max(0, en.x - px), 3);
         ctx.globalAlpha = 1;
-        ctx.font = 'bold 14px "DotGothic16", monospace'; ctx.textAlign = 'center';
+        ctx.font = '14px "DotGothic16", monospace'; ctx.textAlign = 'center';
         ctx.fillStyle = '#0f0d1a'; ctx.fillText(en.charge.kind === 'quake' ? '地響き！' : 'ブレス！', en.x + 1, 31);
         ctx.fillStyle = '#fecaca'; ctx.fillText(en.charge.kind === 'quake' ? '地響き！' : 'ブレス！', en.x, 30);
       });
@@ -2861,7 +2868,7 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
         ctx.beginPath(); ctx.ellipse(sim.playerX, gy - 42, 30, 48, 0, 0, Math.PI * 2); ctx.stroke();
       }
       if (sim.barrier > 0 || sim.endureLeft > 0) {
-        ctx.font = 'bold 12px "DotGothic16", monospace'; ctx.textAlign = 'left';
+        ctx.font = '12px "DotGothic16", monospace'; ctx.textAlign = 'left';
         ctx.fillStyle = 'rgba(9,12,20,0.7)'; ctx.fillRect(6, 32, 206, 20);
         ctx.fillStyle = '#a5f3fc'; ctx.fillText(`バリア ${Math.round(sim.barrier || 0)}  くいしばり ${sim.endureLeft || 0}`, 12, 46);
         ctx.textAlign = 'center';
@@ -2874,13 +2881,10 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
 
     const RUN_FX = [
       { id: 'atk', icon: 'atk_up', title: '剣技の研鑽', make: (m) => ({ desc: `攻撃力 +${Math.round(18 * m)}%`, apply: () => { sim.runAtkMult += 0.18 * m; } }) },
-      { id: 'crit', icon: 'crit_up', title: '氷晶の眼', make: (m) => ({ desc: `会心率 +${Math.round(10 * m)}%`, apply: () => { sim.runCritBonus = (sim.runCritBonus || 0) + 0.1 * m; } }) },
-      { id: 'critdmg', icon: 'crit_up', title: '致命の一閃', make: (m) => ({ desc: `会心ダメージ +${Math.round(30 * m)}%`, apply: () => { sim.runCritDmg = (sim.runCritDmg || 0) + 0.3 * m; } }) },
       { id: 'aspd', icon: 'cdr_up', title: '加速の印', max: 8, make: (m) => ({ desc: `通常攻撃速度 +${Math.round(10 * m)}%`, apply: () => { sim.runAspd = Math.min(1.5, (sim.runAspd || 0) + 0.1 * m); } }) },
       { id: 'pierce', icon: 'lance', title: '貫通の魔弾', max: 5, make: (m) => ({ desc: `通常攻撃の貫通数 +${m >= 2.5 ? 2 : 1}`, apply: () => { sim.runPierce = (sim.runPierce || 0) + (m >= 2.5 ? 2 : 1); } }) },
       { id: 'multi', icon: 'slash', title: '残響の追撃', max: 6, make: (m) => ({ desc: `通常攻撃の追加発射 +${Math.round(25 * m)}%（100%超で確定追加）`, apply: () => { sim.runExtraShot = (sim.runExtraShot || 0) + 0.25 * m; } }) },
       { id: 'skill', icon: 'nova', title: '魔導の共鳴', make: (m) => ({ desc: `全スキルの威力 +${Math.round(20 * m)}%`, apply: () => { sim.runSkillMult = (sim.runSkillMult || 0) + 0.2 * m; } }) },
-      { id: 'cdr', icon: 'cdr_up', title: '詠唱加速', make: (m) => ({ desc: `スキルCT短縮 +${Math.round(10 * m)}%`, apply: () => { sim.runCdrBonus = Math.min(0.5, (sim.runCdrBonus || 0) + 0.1 * m); } }) },
       { id: 'elem', icon: 'crystal', title: '属性の深化', make: (m) => ({ desc: `属性ダメージ +${Math.round(18 * m)}%`, apply: () => { sim.runElemMult = (sim.runElemMult || 0) + 0.18 * m; } }) },
       { id: 'status', icon: 'blizzard', title: '状態異常の増幅', make: (m) => ({ desc: `炎上・感電・鈍足・吸収の効果 +${Math.round(35 * m)}%`, apply: () => { sim.runStatus = (sim.runStatus || 0) + 0.35 * m; } }) },
       { id: 'execute', icon: 'slash', title: '処刑人の刃', make: (m) => ({ desc: `HP25%以下の敵へのダメージ +${Math.round(30 * m)}%`, apply: () => { sim.runExecute = (sim.runExecute || 0) + 0.3 * m; } }) },
@@ -2894,7 +2898,6 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
       { id: 'killheal', icon: 'hp_up', title: '魂吸の誓約', make: (m) => ({ desc: `撃破時、最大HPの${Math.round(2 * m)}%を回復`, apply: () => { sim.runKillHealPct = (sim.runKillHealPct || 0) + 0.02 * m; } }) },
       { id: 'barrier', icon: 'shield', title: '守護の結界', make: (m) => ({ desc: `バリア +最大HP${Math.round(20 * m)}%／12秒ごとに${Math.round(6 * m)}%分を再生成`, apply: () => {
         sim.barrier = Math.min(sim.playerMaxHp * 1.5, (sim.barrier || 0) + Math.round(sim.playerMaxHp * 0.2 * m)); sim.runBarrierRegen = (sim.runBarrierRegen || 0) + 0.06 * m; } }) },
-      { id: 'thorns', icon: 'sword', title: '棘の外套', max: 6, make: (m) => ({ desc: `近接ダメージの${Math.round(20 * m)}%を攻撃者に反射`, apply: () => { sim.runThorns = (sim.runThorns || 0) + 0.2 * m; } }) },
       { id: 'endure', icon: 'hp_up', title: '不屈の誓い', max: 3, minRarity: 1, make: () => ({ desc: 'くいしばり +1（致命傷を1度耐える）', apply: () => { sim.endureLeft = (sim.endureLeft || 0) + 1; } }) },
       { id: 'potion', icon: 'potion', title: '薬師の心得', make: (m) => ({ desc: `ポーション全回復＆最大所持数+1、回復量 +${Math.round(10 * m)}%`, apply: () => { sim.baseStats.maxPotions += 1; sim.potionsLeft = sim.baseStats.maxPotions; sim.runPotionBoost = (sim.runPotionBoost || 0) + 0.1 * m; } }) },
       { id: 'gold', icon: 'crystal', title: '黄金の風', make: (m) => ({ desc: `ゴールド獲得 +${Math.round(25 * m)}%`, apply: () => { sim.runGoldMult = (sim.runGoldMult || 0) + 0.25 * m; } }) },
@@ -2904,7 +2907,6 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
       { id: 'c_berserk', cursed: true, icon: 'atk_up', title: '【呪印】背水の陣', make: () => ({ desc: 'HP50%以下で攻撃力 +40%（重ねがけ可）／被ダメージ +8%', apply: () => { sim.runBerserk = (sim.runBerserk || 0) + 0.4; } }) },
       { id: 'c_glass', cursed: true, icon: 'atk_up', title: '【呪印】硝子の剣', make: () => ({ desc: '攻撃力 +45% ／ 最大HP -20%', apply: () => { sim.runAtkMult += 0.45; sim.hpPenalty = (sim.hpPenalty || 1) * 0.8; sim.playerMaxHp = Math.max(10, Math.round(sim.playerMaxHp * 0.8)); sim.playerHp = Math.min(sim.playerHp, sim.playerMaxHp); } }) },
       { id: 'c_greed', cursed: true, icon: 'crystal', title: '【呪印】強欲の契約', make: () => ({ desc: 'ゴールド +50% ／ 被ダメージ +15%', apply: () => { sim.runGoldMult = (sim.runGoldMult || 0) + 0.5; sim.runDmgReduce = (sim.runDmgReduce || 0) - 0.15; } }) },
-      { id: 'c_blood', cursed: true, icon: 'cdr_up', title: '【呪印】血の契約', make: () => ({ desc: 'スキルCT短縮 +20% ／ 最大HP -15%', apply: () => { sim.runCdrBonus = Math.min(0.5, (sim.runCdrBonus || 0) + 0.2); sim.hpPenalty = (sim.hpPenalty || 1) * 0.85; sim.playerMaxHp = Math.max(10, Math.round(sim.playerMaxHp * 0.85)); sim.playerHp = Math.min(sim.playerHp, sim.playerMaxHp); } }) },
       { id: 'c_horde', cursed: true, icon: 'bag', title: '【呪印】狩場の拡大', make: () => ({ desc: '敵の出現速度 +30% ／ ゴールド・経験値 +25%', apply: () => { sim.runSpawnRate = (sim.runSpawnRate || 0) + 0.3; sim.runGoldMult = (sim.runGoldMult || 0) + 0.25; sim.runXpMult = (sim.runXpMult || 0) + 0.25; } }) },
     ];
 
@@ -3678,7 +3680,7 @@ Object.assign(ENEMY_JP, { sling_goblin: '投石ゴブリン', bomber: 'ボマー
                 spawnEffect(en.x, 110, 0, 0, '#facc15', `DROP: ${item.name}`, '#fde047');
               }
 
-              sim.runXp += Math.round((en.isBoss ? 95 : 28) * (1 + (sim.runXpMult || 0)) * (1 + pLv('xp') * 0.08));
+              sim.runXp += Math.round((en.isBoss ? 95 : 28) * (1 + (sim.runXpMult || 0)) * (1 + pLv('xp') * 0.08) * ((sim.stage.target && enemyDiff() > 100) ? Math.pow(enemyDiff() / 100, 0.7) : 1));
               if (sim.runXp >= sim.runXpNeed) {
                 sim.runXp -= sim.runXpNeed;
                 sim.runLv += 1;
